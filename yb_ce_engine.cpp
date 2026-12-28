@@ -1,13 +1,17 @@
 // Zero-dependency ISO C++17 numerical engine for PC-2067:
 // Rarity of ambient-pressure heavy-fermion superconductivity in Yb vs Ce intermetallics.
 // Modules:
-//   (A) Particle-hole extended Anderson + finite-U Schrieffer-Wolff + Doniach phase diagram
-//   (B) Large-N Read-Newns slave-boson mean-field solver with U_fc and spin-orbit hierarchy
+//   (A) Particle-hole extended Anderson + finite-U Schrieffer-Wolff (both asymptotic and
+//       exact regularized pressure derivatives) + Doniach phase diagram
+//   (B) Large-N Read-Newns slave-boson mean-field solver with U_fc, spin-orbit hierarchy,
+//       and explicit T=0 variational free-energy comparison across ALL stationary branches
+//       (separating thermodynamic Maxwell FOVT from spinodal branch loss)
 //   (C) 2D Matsubara linearized Eliashberg solver (d_{x^2-y^2}, p_x, extended-s CVF channels)
 //       with mixed AFM + FM + critical valence-fluctuation (CVF) kernels, impurity scattering,
-//       and explicit (N_fs, N_w) convergence benchmarks
-//   (D) Exact Abrikosov-Gor'kov digamma solver + deterministic Monte Carlo synthetic catalog
-//       with mechanism-by-mechanism counterfactual ablations.
+//       direct bisection for the singlet-triplet crossing, and SEPARATE (N_fs, N_w)
+//       convergence benchmarks for both the eigenvalue crossing and T_c
+//   (D) Exact Abrikosov-Gor'kov digamma solver + deterministic illustrative Monte Carlo
+//       simulation scenarios (parameter-dependent ablations, NOT empirical causal ranking).
 // Build: g++ -std=c++17 -O3 -Wall -Wextra -Wpedantic yb_ce_engine.cpp -o yb_ce_engine
 
 #include <algorithm>
@@ -20,6 +24,7 @@
 #include <random>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -50,11 +55,9 @@ double solve_doniach_gc(int N, double c_K, double c_R) {
     auto f = [&](double g) {
         return std::log(c_K / c_R) - 1.0 / (static_cast<double>(N) * g) - 2.0 * std::log(g);
     };
-    double lo = 1e-4, hi = 10.0;
+    double lo = 1e-4;
     while (f(lo) > 0.0 && lo > 1e-12) lo *= 0.5;
-    // Note f(g) peaks at g = 1/(2N). Crossing on weak-coupling side has g < 1/(2N).
-    double peak = 1.0 / (2.0 * static_cast<double>(N));
-    hi = peak;
+    double hi = 1.0 / (2.0 * static_cast<double>(N));
     if (f(hi) < 0.0) return std::numeric_limits<double>::quiet_NaN();
     for (int it = 0; it < 120; ++it) {
         double mid = 0.5 * (lo + hi);
@@ -64,9 +67,7 @@ double solve_doniach_gc(int N, double c_K, double c_R) {
     return 0.5 * (lo + hi);
 }
 
-// Exact Abrikosov-Gor'kov solver: ln(t) = psi(1/2) - psi(1/2 + rho / t), where
-// t = T_c / T_{c0}, rho = Gamma / (2*pi*k_B*T_{c0}) with Gamma = hbar / (2*tau).
-// Critical point: rho_c = 1 / (4 * exp(gamma)) approx 0.140365, so Gamma_c/(k_B*T_{c0}) = pi/(2*exp(gamma)) approx 0.881938.
+// Exact Abrikosov-Gor'kov solver: ln(t) = psi(1/2) - psi(1/2 + rho / t).
 double solve_ag_tc_ratio(double gamma_over_tc0) {
     const double psi_half = -kEulerGamma - 2.0 * std::log(2.0);
     const double rho_0 = gamma_over_tc0 / (2.0 * kPi);
@@ -96,22 +97,26 @@ struct DoniachResult {
     std::vector<double> tqcp_ce_degen;
     std::vector<double> gc_yb_degen;
     std::vector<double> tqcp_yb_degen;
-    // Pressure sweep (P in [0, 12] GPa) for canonical CeRh2Si2-like vs YbRh2Si2-like
     struct PPoint {
         double P_GPa;
         double g_ce, T_K_ce, T_RKKY_ce;
         double g_yb, T_K_yb, T_RKKY_yb;
     };
     std::vector<PPoint> sweep;
-    double dln_g_dP_ce_at_0;
-    double dln_g_dP_yb_at_0;
+    double dln_g_unreg_dP_ce_at_0;
+    double dln_g_unreg_dP_yb_at_0;
+    double dln_g_reg_dP_ce_at_0;
+    double dln_g_reg_dP_yb_at_0;
+    double dln_g_reg_fd_ce_at_0;
+    double dln_g_reg_fd_yb_at_0;
+    double g_yb_min, g_yb_max, g_yb_rel_var_pct;
+    double g_ce_min, g_ce_max, g_ce_rel_change_pct;
     double P_cross_ce_GPa;
     double P_cross_yb_GPa;
 };
 
 DoniachResult run_doniach_module() {
     DoniachResult out;
-    // c_K = 1.0, c_R = 1.0 for bare scaling; de Gennes ratio Yb/Ce = 9/5 = 1.8
     const double cK = 1.0;
     const double cR_ce = 1.0;
     const double cR_yb = 9.0 / 5.0; // (g_J-1)^2 J(J+1): (9/28)/(5/28) = 9/5
@@ -125,9 +130,9 @@ DoniachResult run_doniach_module() {
         out.tqcp_yb_degen.push_back(cR_yb * gc_y * gc_y);
     }
 
-    // Regularized finite-U Schrieffer-Wolff pressure trajectories (honoring
-    // Flouquet & Harima Delta_Yb / Delta_Ce = 0.10 and opposite d|eps_f|/dP sign):
-    //   g = (Delta / pi) * (1/sqrt(eps^2 + Delta^2) + 1/sqrt((U - eps)^2 + Delta^2))
+    // Regularized finite-U Schrieffer-Wolff pressure trajectories:
+    //   g_reg(P) = (Delta(P) / pi) * (1/sqrt(eps(P)^2 + Delta(P)^2) + 1/sqrt((U - eps(P))^2 + Delta(P)^2))
+    // with Delta(P) = d0 * exp(alpha_d * P) and eps(P) = e0 + beta * P.
     auto g_sw = [](double delta, double eps, double U) {
         double e = std::max(0.0, eps);
         return (delta / kPi) * (1.0 / std::sqrt(e * e + delta * delta) +
@@ -135,28 +140,58 @@ DoniachResult run_doniach_module() {
     };
     const double d0_ce = 0.15,  e0_ce = 0.300, U_ce = 6.0, kD_ce = 1200.0;
     const double d0_yb = 0.015, e0_yb = 0.014, U_yb = 6.0, kD_yb = 250.0;
-    const double alpha_d = 0.08;      // GPa^-1 (hybridization compression)
+    const double alpha_d = 0.08;      // GPa^-1
     const double beta_ce = -0.050;    // eV/GPa (Ce: |eps_f| shrinks under P)
-    const double beta_yb = +0.0025;   // eV/GPa (Yb: |eps_h| grows under P, Goltsev & Abd-Elmeguid 2005)
-    const double cR_sw = 1.00;        // calibrates CeRh2Si2-like crossing near P_c ~ 1.0 GPa
+    const double beta_yb = +0.0025;   // eV/GPa (Yb: |eps_h| grows under P)
+    const double cR_sw = 1.00;
 
-    // Exact logarithmic derivatives at P = 0 (unregularized finite-U SW in |eps| >> Delta limit,
-    // plus numerical derivative of regularized form for comparison):
-    auto dln_g = [&](double e0, double U, double ad, double be) {
+    // Asymptotic (|eps| >> Delta) logarithmic derivative at P = 0:
+    auto dln_g_unreg = [&](double e0, double U, double ad, double be) {
         double f1 = 1.0 / e0 + 1.0 / (U - e0);
         double df1_de = -1.0 / (e0 * e0) + 1.0 / ((U - e0) * (U - e0));
         return ad + (df1_de / f1) * be;
     };
-    out.dln_g_dP_ce_at_0 = dln_g(e0_ce, U_ce, alpha_d, beta_ce);
-    out.dln_g_dP_yb_at_0 = dln_g(e0_yb, U_yb, alpha_d, beta_yb);
+    // Exact analytical logarithmic derivative of the REGULARIZED coupling g_reg(P) at P = 0:
+    //   d ln g_reg / dP = alpha_d * [1 - (Delta^2 / S) * (1/r1^3 + 1/r2^3)]
+    //                   + (beta / S) * (-eps / r1^3 + (U - eps) / r2^3)
+    auto dln_g_reg = [&](double d0, double e0, double U, double ad, double be) {
+        double r1 = std::sqrt(e0 * e0 + d0 * d0);
+        double r2 = std::sqrt((U - e0) * (U - e0) + d0 * d0);
+        double r1_3 = r1 * r1 * r1;
+        double r2_3 = r2 * r2 * r2;
+        double S = 1.0 / r1 + 1.0 / r2;
+        return ad * (1.0 - (d0 * d0 / S) * (1.0 / r1_3 + 1.0 / r2_3))
+               + (be / S) * (-e0 / r1_3 + (U - e0) / r2_3);
+    };
+    auto dln_g_reg_fd = [&](double d0, double e0, double U, double ad, double be) {
+        const double h = 1e-6;
+        double gp = g_sw(d0 * std::exp(ad * h), e0 + be * h, U);
+        double gm = g_sw(d0 * std::exp(-ad * h), e0 - be * h, U);
+        return (std::log(gp) - std::log(gm)) / (2.0 * h);
+    };
+    out.dln_g_unreg_dP_ce_at_0 = dln_g_unreg(e0_ce, U_ce, alpha_d, beta_ce);
+    out.dln_g_unreg_dP_yb_at_0 = dln_g_unreg(e0_yb, U_yb, alpha_d, beta_yb);
+    out.dln_g_reg_dP_ce_at_0 = dln_g_reg(d0_ce, e0_ce, U_ce, alpha_d, beta_ce);
+    out.dln_g_reg_dP_yb_at_0 = dln_g_reg(d0_yb, e0_yb, U_yb, alpha_d, beta_yb);
+    out.dln_g_reg_fd_ce_at_0 = dln_g_reg_fd(d0_ce, e0_ce, U_ce, alpha_d, beta_ce);
+    out.dln_g_reg_fd_yb_at_0 = dln_g_reg_fd(d0_yb, e0_yb, U_yb, alpha_d, beta_yb);
 
     out.P_cross_ce_GPa = -1.0;
     out.P_cross_yb_GPa = -1.0;
+    out.g_yb_min = 1e9; out.g_yb_max = -1e9;
+    out.g_ce_min = 1e9; out.g_ce_max = -1e9;
+    double g_ce_0 = 0.0, g_ce_12 = 0.0, g_yb_0 = 0.0;
     double prev_diff_ce = 0.0, prev_diff_yb = 0.0;
     for (int i = 0; i <= 120; ++i) {
         double P = 0.1 * i;
         double g_c = g_sw(d0_ce * std::exp(alpha_d * P), e0_ce + beta_ce * P, U_ce);
         double g_y = g_sw(d0_yb * std::exp(alpha_d * P), e0_yb + beta_yb * P, U_yb);
+        if (i == 0) { g_ce_0 = g_c; g_yb_0 = g_y; }
+        if (i == 120) { g_ce_12 = g_c; }
+        out.g_yb_min = std::min(out.g_yb_min, g_y);
+        out.g_yb_max = std::max(out.g_yb_max, g_y);
+        out.g_ce_min = std::min(out.g_ce_min, g_c);
+        out.g_ce_max = std::max(out.g_ce_max, g_c);
         double tk_c = kD_ce * std::sqrt(g_c) * std::exp(-1.0 / (2.0 * g_c));
         double tr_c = kD_ce * cR_sw * g_c * g_c;
         double tk_y = kD_yb * std::sqrt(g_y) * std::exp(-1.0 / (2.0 * g_y));
@@ -175,111 +210,207 @@ DoniachResult run_doniach_module() {
             out.sweep.push_back({P, g_c, tk_c, tr_c, g_y, tk_y, tr_y});
         }
     }
+    out.g_yb_rel_var_pct = 100.0 * (out.g_yb_max - out.g_yb_min) / g_yb_0;
+    out.g_ce_rel_change_pct = 100.0 * (g_ce_12 - g_ce_0) / g_ce_0;
     return out;
 }
 
 // =========================================================================
-// Module B: Large-N Read-Newns slave-boson mean-field with U_fc (extended Anderson)
+// Module B: Large-N Read-Newns slave-boson mean-field with U_fc and exact
+// T = 0 variational free-energy comparison across ALL stationary branches.
+// Exact large-D variational energy per site:
+//   E_RN(n_f; eps_f) = -(N/pi)*td*(1 + ln(D/T_K)) + eps_f*n_f + U_fc*n_f*(n_tot - 0.5*c_hartree*n_f)
+// where td = (1 - n_f)*Delta, te = td*cot(pi*n_f/N), T_K = td/sin(pi*n_f/N),
+//   c_hartree = 1.0 => fixed conduction-band chemical potential: dE/dn_f = -F(n_f) with eff_eps = eps_f + U_fc*(n_tot - n_f),
+//   c_hartree = 2.0 => canonical constant n_tot = n_f + n_c:     dE/dn_f = -F(n_f) with eff_eps = eps_f + U_fc*(n_tot - 2*n_f).
+// Every local minimum satisfies F(n_f) = 0 and F'(n_f) < 0 (E''(n_f) = -F'(n_f) > 0).
 // =========================================================================
-// For U -> inf, N-fold degenerate impurity/lattice in flat band [-D, D] (rho = 1/(2D)):
-//   lambda = eps_f + U_fc * n_c + (N*Delta/pi) * ln(T_K / D)   (Wait: exact variational eqs!)
-// Variational free energy per site (T = 0, flat conduction band [-D, D], n_tot = n_f + n_c = 1.5):
-//   E/N_s = eps_f*n_f + U_fc*n_f*n_c + (1 - n_f)*(lambda - eps_f - U_fc*n_c)  ...
-// Clean standard Read-Newns equations (Watanabe-Miyake 2008/2010; Newns & Read 1987):
-//   (1) b^2 = 1 - n_f
-//   (2) T_K = (N * Delta / pi) * (1 - n_f)  (width of Abrikosov-Suhl resonance, = b^2 * N*Delta/pi)
-//   (3) tilde_eps_f = T_K * cot(pi * n_f / N)  (exact Friedel sum rule for phase shift delta = pi*n_f/N!)
-//   (4) Consistency: eps_f_eff = eps_f + U_fc*(n_tot - n_f)
-//       lambda = tilde_eps_f - eps_f_eff = (N*Delta/pi) * ln(D / sqrt(tilde_eps_f^2 + T_K^2))
-// Note: solve directly for n_f in (0, 1) where F(n_f) = tilde_eps_f(n_f) - eps_f - U_fc*(n_tot - n_f)
-//       - (N*Delta/pi)*ln(D / sqrt(tilde_eps_f^2 + T_K^2)) = 0!
-//       (With N=6 Ce, Delta=0.10 eV, D=2.0 eV vs N=8 Yb, Delta=0.01 eV, D=1.0 eV.)
 struct SBPoint {
     double eps_f_eV;
-    double n_f;
-    double T_K_K;
-    double chi_v_per_eV;
-    double ratio_TK_over_DeltaSO;
+    int n_stable_min;
+    bool is_multimodal;
+    double n_f_eq;          // global minimum of E_RN
+    double E_eq_eV;
+    double T_K_eq_K;
+    double chi_v_eq_per_eV;
+    double TK_eq_over_DeltaSO;
+    double n_f_hi_branch;   // highest-nf stable local minimum (may be metastable!)
+    double E_hi_branch_eV;
+    double n_f_lo_branch;   // lowest-nf stable local minimum
+    double E_lo_branch_eV;
 };
 
-std::vector<SBPoint> solve_slave_boson_sweep(int N, double Delta_eV, double D_eV,
-                                             double U_fc_eV, double Delta_SO_eV,
-                                             const std::vector<double>& eps_list) {
+struct SBSummary {
+    double c_hartree;
+    bool has_multimodal_branch;
+    double eps_f_FOVT_maxwell_eV;   // E(n_f_hi) == E(n_f_lo) (NaN/0 if crossover)
+    double nf_hi_at_FOVT;
+    double nf_lo_at_FOVT;
+    double TK_hi_at_FOVT_K;
+    double TK_lo_at_FOVT_K;
+    double eps_f_spinodal_lo_eV;    // lower edge of bistability (loss of low-nf min)
+    double eps_f_spinodal_hi_eV;    // upper edge of bistability (loss of high-nf min)
+    std::vector<SBPoint> sweep;
+};
+
+SBSummary solve_slave_boson_sweep(int N, double Delta_eV, double D_eV,
+                                  double U_fc_eV, double Delta_SO_eV, double c_hartree,
+                                  const std::vector<double>& eps_list) {
     const double n_tot = 1.5;
     const double eV_to_K = 11604.51812;
     auto eval_F = [&](double nf, double eps_f) {
         double delta = kPi * nf / static_cast<double>(N);
-        double tdelta = Delta_eV * (1.0 - nf); // exact Read-Newns resonance half-width b^2 * Delta
-        double te = tdelta / std::tan(delta);  // exact Friedel sum rule: n_f = (N/pi)*arccot(te/tdelta)
-        double eff_eps = eps_f + U_fc_eV * (n_tot - nf);
-        double denom = std::sqrt(te * te + tdelta * tdelta);
-        return (te - eff_eps) - (static_cast<double>(N) * Delta_eV / kPi) * std::log(D_eV / std::max(1e-18, denom));
+        double tdelta = Delta_eV * (1.0 - nf);
+        double te = tdelta / std::tan(delta);
+        double eff_eps = eps_f + U_fc_eV * (n_tot - c_hartree * nf);
+        double tk = tdelta / std::sin(delta);
+        return (te - eff_eps) - (static_cast<double>(N) * Delta_eV / kPi) * std::log(D_eV / std::max(1e-30, tk));
     };
-    auto solve_one = [&](double eps_f) {
-        // Scan for roots; pick lowest-energy / continuous Kondo branch (highest n_f root for deep eps_f)
-        double nf_best = 0.5;
-        const int M = 2000;
-        double prev_nf = 1e-4, prev_F = eval_F(prev_nf, eps_f);
-        bool found = false;
-        double max_root = -1.0;
-        for (int i = 1; i < M; ++i) {
-            double nf = 1e-4 + (0.9998 - 1e-4) * (static_cast<double>(i) / M);
-            double cur_F = eval_F(nf, eps_f);
-            if (prev_F * cur_F <= 0.0) {
-                double a = prev_nf, b = nf, fa = prev_F;
-                for (int it = 0; it < 80; ++it) {
-                    double m = 0.5 * (a + b);
-                    double fm = eval_F(m, eps_f);
-                    if (fa * fm <= 0.0) b = m;
-                    else { a = m; fa = fm; }
-                }
-                double r = 0.5 * (a + b);
-                if (r > max_root) { max_root = r; nf_best = r; found = true; }
+    auto eval_E = [&](double nf, double eps_f) {
+        double delta = kPi * nf / static_cast<double>(N);
+        double tdelta = Delta_eV * (1.0 - nf);
+        double tk = tdelta / std::sin(delta);
+        return -(static_cast<double>(N) / kPi) * tdelta * (1.0 + std::log(D_eV / std::max(1e-30, tk)))
+               + eps_f * nf + U_fc_eV * nf * (n_tot - 0.5 * c_hartree * nf);
+    };
+    auto find_stable_mins = [&](double eps_f) {
+        std::vector<std::pair<double, double>> mins; // (nf, E)
+        auto try_bracket = [&](double a0, double b0, double fa0, double fb0) {
+            if (fa0 * fb0 > 0.0) return;
+            double a = a0, b = b0, fa = fa0;
+            for (int it = 0; it < 80; ++it) {
+                double m = 0.5 * (a + b);
+                double fm = eval_F(m, eps_f);
+                if (fa * fm <= 0.0) b = m;
+                else { a = m; fa = fm; }
             }
-            prev_nf = nf; prev_F = cur_F;
+            double r = 0.5 * (a + b);
+            if (!mins.empty() && std::abs(r - mins.back().first) < 1e-9) return;
+            double dh = std::min(1e-6, 0.1 * (1.0 - r));
+            double rp = std::min(1.0 - 1e-13, r + dh);
+            double rm = std::max(1e-6, r - dh);
+            double dF = (eval_F(rp, eps_f) - eval_F(rm, eps_f)) / (rp - rm);
+            if (dF < 0.0) {
+                mins.push_back({r, eval_E(r, eps_f)});
+            }
+        };
+        const int M = 4000;
+        const double nf_lo = 1e-4, nf_hi = 0.9998;
+        double prev_nf = nf_lo, prev_F = eval_F(prev_nf, eps_f);
+        for (int i = 1; i <= M; ++i) {
+            double nf = nf_lo + (nf_hi - nf_lo) * (static_cast<double>(i) / M);
+            double cur_F = eval_F(nf, eps_f);
+            try_bracket(prev_nf, nf, prev_F, cur_F);
+            prev_nf = nf;
+            prev_F = cur_F;
         }
-        if (!found) return eps_f < 0.0 ? 0.9999 : 0.0001;
-        return nf_best;
+        // Geometric tail near n_f -> 1 so ultra-localized Kondo roots (1 - n_f ~ 1e-10..2e-4) are resolved
+        const int MT = 400;
+        double u_lo = 2e-4, u_hi = 1e-11;
+        double prev_n2 = 1.0 - u_lo, prev_F2 = eval_F(prev_n2, eps_f);
+        for (int i = 1; i <= MT; ++i) {
+            double u = u_lo * std::pow(u_hi / u_lo, static_cast<double>(i) / MT);
+            double cur_n2 = 1.0 - u;
+            double cur_F2 = eval_F(cur_n2, eps_f);
+            try_bracket(prev_n2, cur_n2, prev_F2, cur_F2);
+            prev_n2 = cur_n2;
+            prev_F2 = cur_F2;
+        }
+        std::sort(mins.begin(), mins.end(), [](const auto& x, const auto& y) { return x.first < y.first; });
+        return mins;
+    };
+    auto eval_global = [&](double eps_f) {
+        auto mins = find_stable_mins(eps_f);
+        if (mins.empty()) {
+            double fallback = eps_f < 0.0 ? 0.9999 : 0.0001;
+            return std::make_pair(fallback, eval_E(fallback, eps_f));
+        }
+        auto best = *std::min_element(mins.begin(), mins.end(),
+                                      [](const auto& x, const auto& y) { return x.second < y.second; });
+        return best;
     };
 
-    std::vector<SBPoint> pts;
+    SBSummary sum;
+    sum.c_hartree = c_hartree;
+    sum.has_multimodal_branch = false;
+    sum.eps_f_FOVT_maxwell_eV = 0.0;
+    sum.nf_hi_at_FOVT = 0.0;
+    sum.nf_lo_at_FOVT = 0.0;
+    sum.TK_hi_at_FOVT_K = 0.0;
+    sum.TK_lo_at_FOVT_K = 0.0;
+    sum.eps_f_spinodal_lo_eV = 0.0;
+    sum.eps_f_spinodal_hi_eV = 0.0;
+
+    // Fine scan across the sweep window to locate spinodal edges and Maxwell FOVT crossing
+    double ef_min = eps_list.front(), ef_max = eps_list.back();
+    const int NS = 400;
+    bool prev_multi = false;
+    double prev_ef = ef_min, prev_dE = 0.0;
+    bool have_prev_dE = false;
+    for (int i = 0; i <= NS; ++i) {
+        double ef = ef_min + (ef_max - ef_min) * (static_cast<double>(i) / NS);
+        auto mins = find_stable_mins(ef);
+        bool multi = (mins.size() >= 2);
+        if (multi) {
+            sum.has_multimodal_branch = true;
+            if (!prev_multi) sum.eps_f_spinodal_lo_eV = ef;
+            double dE = mins.back().second - mins.front().second; // E_hi - E_lo
+            if (have_prev_dE && prev_dE < 0.0 && dE >= 0.0) {
+                // Bisect exact Maxwell equal-energy crossing E(n_f_hi) == E(n_f_lo)
+                double a = prev_ef, b = ef;
+                for (int it = 0; it < 60; ++it) {
+                    double m = 0.5 * (a + b);
+                    auto mm = find_stable_mins(m);
+                    if (mm.size() < 2) break;
+                    double dm = mm.back().second - mm.front().second;
+                    if (dm < 0.0) a = m;
+                    else b = m;
+                }
+                double ef_mx = 0.5 * (a + b);
+                auto mm = find_stable_mins(ef_mx);
+                if (mm.size() >= 2) {
+                    sum.eps_f_FOVT_maxwell_eV = ef_mx;
+                    sum.nf_lo_at_FOVT = mm.front().first;
+                    sum.nf_hi_at_FOVT = mm.back().first;
+                    sum.TK_lo_at_FOVT_K = Delta_eV * (1.0 - mm.front().first) /
+                                          std::sin(kPi * mm.front().first / static_cast<double>(N)) * eV_to_K;
+                    sum.TK_hi_at_FOVT_K = Delta_eV * (1.0 - mm.back().first) /
+                                          std::sin(kPi * mm.back().first / static_cast<double>(N)) * eV_to_K;
+                }
+            }
+            prev_ef = ef; prev_dE = dE; have_prev_dE = true;
+        } else {
+            if (prev_multi) sum.eps_f_spinodal_hi_eV = prev_ef;
+            have_prev_dE = false;
+        }
+        prev_multi = multi;
+    }
+
     const double h = 1e-4;
     for (double ef : eps_list) {
-        double nf = solve_one(ef);
-        double nf_p = solve_one(ef + h);
-        double nf_m = solve_one(ef - h);
+        auto mins = find_stable_mins(ef);
+        auto eq = eval_global(ef);
+        double nf_eq = eq.first;
+        double E_eq = eq.second;
+        double nf_hi = mins.empty() ? nf_eq : mins.back().first;
+        double E_hi = mins.empty() ? E_eq : mins.back().second;
+        double nf_lo = mins.empty() ? nf_eq : mins.front().first;
+        double E_lo = mins.empty() ? E_eq : mins.front().second;
+        double nf_p = eval_global(ef + h).first;
+        double nf_m = eval_global(ef - h).first;
         double chi_v = -(nf_p - nf_m) / (2.0 * h);
-        double tdelta = Delta_eV * (1.0 - nf);
-        double te = tdelta / std::tan(kPi * nf / static_cast<double>(N));
-        double tk_eV = std::sqrt(te * te + tdelta * tdelta); // exact Abrikosov-Suhl scale T_K = tdelta / sin(pi*nf/N)
-        pts.push_back({ef, nf, tk_eV * eV_to_K, chi_v, tk_eV / Delta_SO_eV});
+        double tk_eV = Delta_eV * (1.0 - nf_eq) / std::sin(kPi * nf_eq / static_cast<double>(N));
+        sum.sweep.push_back({
+            ef, static_cast<int>(mins.size()), mins.size() >= 2,
+            nf_eq, E_eq, tk_eV * eV_to_K, chi_v, tk_eV / Delta_SO_eV,
+            nf_hi, E_hi, nf_lo, E_lo
+        });
     }
-    return pts;
+    return sum;
 }
 
 // =========================================================================
 // Module C: 2D Matsubara Linearized Eliashberg Solver
-// Channels:
-//   0 = d_{x^2-y^2} (spin-singlet, even-parity, sign-changing under Q=(pi,pi))
-//   1 = p_x         (spin-triplet, odd-parity, boosted by FM q->0 fluctuations)
-//   2 = ext-s (A1g) (spin-singlet, driven by attractive CVF kernel chi_v(q, iw))
-// Model susceptibility (normalized dimensionless):
-//   chi_AF(q, wm) = 1 / [delta_AF + 0.5*(2 + cos qx + cos qy) + |wm|/w_s]
-//   chi_FM(q, wm) = 1 / [delta_FM + 0.5*(2 - cos qx - cos qy) + |wm|/w_s]
-//   chi_CVF(q, wm) = 1 / [eta_v + 0.5*(2 - cos qx - cos qy) + |wm|/w_v]
-// Note:
-//   Singlet pairing vertex: V_s = + (3/2) g_s (w_AF chi_AF + w_FM chi_FM) - g_v chi_CVF
-//     (repulsive spin-fluctuation, attractive valence-fluctuation! Monthoux-Lonzarich / Miyake-Watanabe)
-//   Triplet pairing vertex: V_t = - (1/2) g_s (w_AF chi_AF + w_FM chi_FM) - g_v chi_CVF
-//     (attractive for FM q->0 spin fluctuations, repulsive for AFM Q=(pi,pi)!)
-//   Normal self-energy (mass renormalization Z_n):
-//     Sigma(i*w_n) = -i * pi * T * sum_m [ (3/2) g_s <w_AF chi_AF + w_FM chi_FM> + g_v <chi_CVF> ] * sgn(w_m)
-// Linearized Eliashberg eigenvalue problem on positive Matsubara frequencies n = 0..N_w-1
-// (using even-frequency symmetry phi_{-n-1} = phi_n; pairing channel projection f_c(theta)):
-//   lambda_c * phi_n = (pi * T / |w_n| Z_n) * sum_{m=0}^{N_w-1} K_c(n, m) * phi_m
-// with impurity scattering Gamma_imp (nonmagnetic pair-breaking):
-//   Z_n -> Z_n + Gamma_imp / |w_n|  (for d-wave and p-wave where <f_c> = 0),
-//   and for extended-s (non-zero <f_c>) Anderson theorem protects the uniform part.
 // =========================================================================
 struct EliashbergOut {
     double lambda_d;
@@ -293,7 +424,6 @@ EliashbergOut solve_eliashberg(int N_fs, int N_w, double T,
                                double delta_AF, double delta_FM, double w_s,
                                double g_v, double eta_v, double w_v,
                                double gamma_imp, bool protect_s_wave) {
-    // Discretized circular Fermi surface at k_F = 2.0 rad/a (nested-like Q=(pi,pi) span)
     const double kF = 2.22;
     std::vector<double> kx(N_fs), ky(N_fs);
     std::vector<double> fd(N_fs), fp(N_fs), fs(N_fs);
@@ -303,7 +433,7 @@ EliashbergOut solve_eliashberg(int N_fs, int N_w, double T,
         ky[i] = kF * std::sin(th);
         fd[i] = std::cos(2.0 * th);
         fp[i] = std::cos(th);
-        fs[i] = 1.0; // uniform s-wave (CVF-dominated channel)
+        fs[i] = 1.0;
     }
     auto normalize_ff = [&](std::vector<double>& f) {
         double s = 0.0;
@@ -315,13 +445,10 @@ EliashbergOut solve_eliashberg(int N_fs, int N_w, double T,
     normalize_ff(fp);
     normalize_ff(fs);
 
-    // Precompute angle-averaged projections for integer frequency difference l = |n - m| and sum l = n + m + 1
-    // max l = 2*N_w - 1
     const int Lmax = 2 * N_w;
     std::vector<double> Vz(Lmax, 0.0);
     std::vector<double> Kd(Lmax, 0.0), Kp(Lmax, 0.0), Ks(Lmax, 0.0);
 
-    // Precompute q-dependent static parts on (i, j)
     std::vector<double> qaf(N_fs * N_fs), qfm(N_fs * N_fs);
     for (int i = 0; i < N_fs; ++i) {
         for (int j = 0; j < N_fs; ++j) {
@@ -345,16 +472,9 @@ EliashbergOut solve_eliashberg(int N_fs, int N_w, double T,
                 double chi_fm = 1.0 / (delta_FM + qfm[idx] + ws_term);
                 double chi_cvf = (g_v > 0.0) ? (1.0 / (eta_v + qfm[idx] + wv_term)) : 0.0;
                 double chi_spin = w_AF * chi_af + w_FM * chi_fm;
-
-                // Normal self-energy kernel (positive)
                 double vz_ij = 1.5 * g_s * chi_spin + g_v * chi_cvf;
-                // Pairing kernels (positive => attractive in channel c):
-                // phi_n = -(pi*T) sum V_pair * phi_m / (|wm|*Zm)
-                // singlet: V_s = +1.5*g_s*chi_spin - g_v*chi_cvf  => -V_s = -1.5*g_s*chi_spin + g_v*chi_cvf
-                // triplet: V_t = -0.5*g_s*chi_spin - g_v*chi_cvf  => -V_t = +0.5*g_s*chi_spin + g_v*chi_cvf
                 double ks_ij = -1.5 * g_s * chi_spin + g_v * chi_cvf;
                 double kt_ij = +0.5 * g_s * chi_spin + g_v * chi_cvf;
-
                 sz += vz_ij;
                 sd += fi_d * ks_ij * fd[j];
                 sp += fi_p * kt_ij * fp[j];
@@ -367,9 +487,6 @@ EliashbergOut solve_eliashberg(int N_fs, int N_w, double T,
         Ks[l] = ss * inv_N2;
     }
 
-    // Normal self-energy Z_n at positive Matsubara frequencies w_n = (2n+1) pi T:
-    // Using exact antisymmetric sum: |w_n| Z_n = |w_n| + pi*T * (Vz[0] + 2 * sum_{l=1}^{n} Vz[l])
-    // (exact cancellation of symmetric tails m >= 0 and m < 0!).
     std::vector<double> wZ_clean(N_w, 0.0);
     for (int n = 0; n < N_w; ++n) {
         double wn = (2.0 * n + 1.0) * kPi * T;
@@ -379,34 +496,18 @@ EliashbergOut solve_eliashberg(int N_fs, int N_w, double T,
     }
     double Z0 = wZ_clean[0] / (kPi * T);
 
-    // Build symmetric-like kernel and extract dominant real eigenvalue by power iteration
-    // (Wait: for sign-indefinite kernels like d-wave with repulsion, start from positive vector
-    //  and use shifted/Rayleigh check to find the largest POSITIVE real eigenvalue.)
     auto max_pos_eig = [&](const std::vector<double>& K, double g_imp_ch) {
-        std::vector<double> M(N_w * N_w, 0.0);
-        for (int n = 0; n < N_w; ++n) {
-            for (int m = 0; m < N_w; ++m) {
-                int l1 = std::abs(n - m);
-                int l2 = n + m + 1;
-                double denom = wZ_clean[m] + g_imp_ch;
-                M[n * N_w + m] = (kPi * T / denom) * (K[l1] + K[l2]);
-            }
-        }
-        // Symmetrize via similarity transformation D^{-1/2} A D^{1/2} with D_m = wZ[m] + g_imp
-        // so the matrix S_{nm} = (pi*T) (K[l1]+K[l2]) / sqrt(denom_n * denom_m) is REAL SYMMETRIC!
-        std::vector<double> S(N_w * N_w, 0.0);
+        std::vector<double> A(N_w * N_w, 0.0);
         for (int n = 0; n < N_w; ++n) {
             double dn = std::sqrt(wZ_clean[n] + g_imp_ch);
             for (int m = 0; m < N_w; ++m) {
                 double dm = std::sqrt(wZ_clean[m] + g_imp_ch);
                 int l1 = std::abs(n - m);
                 int l2 = n + m + 1;
-                S[n * N_w + m] = kPi * T * (K[l1] + K[l2]) / (dn * dm);
+                A[n * N_w + m] = kPi * T * (K[l1] + K[l2]) / (dn * dm);
             }
         }
-        // Exact Jacobi eigendecomposition for real symmetric matrix S (guaranteed all real eigenvalues, zero power-iter miss!)
-        std::vector<double> A = S;
-        for (int sweep = 0; sweep < 60; ++sweep) {
+        for (int sweep = 0; sweep < 80; ++sweep) {
             double max_off = 0.0;
             for (int p = 0; p < N_w; ++p) {
                 for (int q = p + 1; q < N_w; ++q) {
@@ -446,7 +547,40 @@ EliashbergOut solve_eliashberg(int N_fs, int N_w, double T,
     return {ld, lp, ls, Z0};
 }
 
-// Find critical temperature T_c where max_pos_eig(T_c) = 1.0 by bisection (returns 0 if < T_floor).
+// Directly solve lambda_d(r) - lambda_p(r) = 0 for r = w_FM / w_AF by bisection.
+struct CrossingOut {
+    double r_cross;
+    double lambda_d_at_cross;
+    double lambda_p_at_cross;
+    double Z0_at_cross;
+};
+
+CrossingOut solve_eliashberg_fm_af_crossing(int N_fs, int N_w, double T,
+                                            double w_AF, double g_s,
+                                            double delta_AF, double delta_FM, double w_s) {
+    auto diff_fn = [&](double r) {
+        auto eo = solve_eliashberg(N_fs, N_w, T, w_AF, r, g_s, delta_AF, delta_FM, w_s,
+                                   0.0, 0.2, 0.5, 0.0, false);
+        return eo.lambda_d - eo.lambda_p;
+    };
+    double lo = 0.0, hi = 1.6;
+    double f_lo = diff_fn(lo);
+    if (f_lo <= 0.0) {
+        auto e0 = solve_eliashberg(N_fs, N_w, T, w_AF, lo, g_s, delta_AF, delta_FM, w_s, 0.0, 0.2, 0.5, 0.0, false);
+        return {lo, e0.lambda_d, e0.lambda_p, e0.Z0};
+    }
+    while (diff_fn(hi) > 0.0 && hi < 10.0) hi *= 1.5;
+    for (int it = 0; it < 40; ++it) {
+        double mid = 0.5 * (lo + hi);
+        if (diff_fn(mid) > 0.0) lo = mid;
+        else hi = mid;
+    }
+    double r_star = 0.5 * (lo + hi);
+    auto es = solve_eliashberg(N_fs, N_w, T, w_AF, r_star, g_s, delta_AF, delta_FM, w_s,
+                               0.0, 0.2, 0.5, 0.0, false);
+    return {r_star, es.lambda_d, es.lambda_p, es.Z0};
+}
+
 double solve_eliashberg_tc(int channel, int N_fs, int N_w,
                            double w_AF, double w_FM, double g_s,
                            double delta_AF, double delta_FM, double w_s,
@@ -464,7 +598,7 @@ double solve_eliashberg_tc(int channel, int N_fs, int N_w,
     if (eval_lam(T_hi) >= 1.0) return T_hi;
     double lo = T_lo, hi = T_hi;
     for (int it = 0; it < 28; ++it) {
-        double mid = std::sqrt(lo * hi); // geometric bisection over decades!
+        double mid = std::sqrt(lo * hi);
         if (eval_lam(mid) >= 1.0) lo = mid;
         else hi = mid;
     }
@@ -472,7 +606,7 @@ double solve_eliashberg_tc(int channel, int N_fs, int N_w,
 }
 
 // =========================================================================
-// Module D: Synthetic heavy-fermion catalog Monte Carlo + Ablations
+// Module D: Illustrative synthetic catalog Monte Carlo scenarios + ablations
 // =========================================================================
 struct MCScenario {
     std::string name;
@@ -502,17 +636,12 @@ MCScenario run_mc_scenario(const std::string& name, uint64_t seed, int N_samp,
     for (int i = 0; i < N_samp; ++i) {
         double g = std::max(0.02, g_mu + g_sigma * N01(rng));
         double dist = (g - g_c) / w_g;
-        // Superconducting dome centered near QCP g_c; asymmetric cutoff
         double dome = std::exp(-0.5 * dist * dist);
         if (dome < 1e-4) continue;
 
         bool is_fm = (U01(rng) < fm_prob);
-        // Intrinsic T_c scale: ~ 0.002 * D_scale * dome; FM triplet has ~0.25x lower T_c and higher disorder sensitivity
         double tc0 = (is_fm ? 0.0005 : 0.0020) * D_scale_K * dome;
-        // Add material variability (log-normal factor sigma = 0.7)
         tc0 *= std::exp(0.7 * N01(rng));
-        // Abrikosov-Gor'kov impurity suppression: disorder ~ gamma_imp_rel * (1 + p_neg_penalty)
-        // expressed in units of k_B * T_c0(Ce median) = 0.002 * 1000 K? No, fixed lab impurity rate Gamma_lab!
         double gamma_lab_K = (is_fm ? 1.5 : 1.0) * gamma_imp_rel * (1.0 + p_neg_penalty);
         double tc = tc0 * solve_ag_tc_ratio(gamma_lab_K / std::max(1e-12, tc0));
         if (tc > 0.0) {
@@ -554,7 +683,7 @@ int main(int argc, char** argv) {
     std::ostringstream js;
     js << std::setprecision(12);
     js << "{\n";
-    js << "  \"schema\": \"pc2067-production/1\",\n";
+    js << "  \"schema\": \"pc2067-production/2\",\n";
     js << "  \"mode\": \"" << (smoke ? "smoke" : "production") << "\",\n";
     js << "  \"compiler\": \"ISO C++17 zero-dep\",\n";
 
@@ -571,8 +700,16 @@ int main(int argc, char** argv) {
     for (size_t i = 0; i < don.gc_yb_degen.size(); ++i) js << (i ? ", " : "") << don.gc_yb_degen[i];
     js << "],\n    \"TQCP_over_D_Yb_with_deGennes\": [";
     for (size_t i = 0; i < don.tqcp_yb_degen.size(); ++i) js << (i ? ", " : "") << don.tqcp_yb_degen[i];
-    js << "],\n    \"dln_g_dP_Ce_at_0_per_GPa\": " << don.dln_g_dP_ce_at_0 << ",\n";
-    js << "    \"dln_g_dP_Yb_at_0_per_GPa\": " << don.dln_g_dP_yb_at_0 << ",\n";
+    js << "],\n    \"dln_g_unreg_dP_Ce_at_0_per_GPa\": " << don.dln_g_unreg_dP_ce_at_0 << ",\n";
+    js << "    \"dln_g_unreg_dP_Yb_at_0_per_GPa\": " << don.dln_g_unreg_dP_yb_at_0 << ",\n";
+    js << "    \"dln_g_reg_dP_Ce_at_0_per_GPa\": " << don.dln_g_reg_dP_ce_at_0 << ",\n";
+    js << "    \"dln_g_reg_dP_Yb_at_0_per_GPa\": " << don.dln_g_reg_dP_yb_at_0 << ",\n";
+    js << "    \"dln_g_reg_fd_Ce_at_0_per_GPa\": " << don.dln_g_reg_fd_ce_at_0 << ",\n";
+    js << "    \"dln_g_reg_fd_Yb_at_0_per_GPa\": " << don.dln_g_reg_fd_yb_at_0 << ",\n";
+    js << "    \"g_Ce_rel_change_0_to_12GPa_pct\": " << don.g_ce_rel_change_pct << ",\n";
+    js << "    \"g_Yb_min\": " << don.g_yb_min << ",\n";
+    js << "    \"g_Yb_max\": " << don.g_yb_max << ",\n";
+    js << "    \"g_Yb_rel_variation_0_to_12GPa_pct\": " << don.g_yb_rel_var_pct << ",\n";
     js << "    \"P_cross_Ce_GPa\": " << don.P_cross_ce_GPa << ",\n";
     js << "    \"P_cross_Yb_GPa\": " << don.P_cross_yb_GPa << ",\n";
     js << "    \"pressure_sweep\": [\n";
@@ -585,50 +722,62 @@ int main(int argc, char** argv) {
     }
     js << "    ]\n  },\n";
 
-    // Module B: Slave-boson mean-field Ce vs Yb (sweeping physical n_f in [0.45, 0.98])
-    // Note Hartree shift U_fc*(n_tot - n_f) ~ +0.15..+0.30 eV at n_tot=1.5, U_fc=0.30 eV
-    std::vector<double> eps_ce, eps_yb;
+    // Module B: Slave-boson mean-field with explicit T=0 free-energy comparison across ALL stationary branches
+    std::vector<double> eps_ce, eps_yb, eps_yb_can;
     for (int i = 0; i <= 20; ++i) {
-        eps_ce.push_back(-1.25 + 0.04 * i);   // [-1.25, -0.45] eV -> n_f ~ 0.97 -> 0.44
-        eps_yb.push_back(-0.46 + 0.011 * i);  // [-0.46, -0.24] eV -> n_f ~ 0.99 -> 0.50 (with U_fc=0.30)
+        eps_ce.push_back(-1.25 + 0.04 * i);
+        eps_yb.push_back(-0.46 + 0.011 * i);
+        eps_yb_can.push_back(-0.32 + 0.015 * i);
     }
-    auto sb_ce = solve_slave_boson_sweep(6, 0.10, 2.0, 0.30, 0.28, eps_ce);
-    auto sb_yb = solve_slave_boson_sweep(8, 0.01, 1.0, 0.30, 1.30, eps_yb);
-    auto dump_sb = [&](const std::string& label, const std::vector<SBPoint>& v) {
-        js << "    \"" << label << "\": [\n";
-        for (size_t i = 0; i < v.size(); ++i) {
-            js << "      {\"eps_f_eV\": " << v[i].eps_f_eV
-               << ", \"n_f\": " << v[i].n_f
-               << ", \"T_K_K\": " << v[i].T_K_K
-               << ", \"chi_v_per_eV\": " << v[i].chi_v_per_eV
-               << ", \"TK_over_DeltaSO\": " << v[i].ratio_TK_over_DeltaSO
-               << "}" << (i + 1 < v.size() ? "," : "") << "\n";
+    auto sb_ce = solve_slave_boson_sweep(6, 0.10, 2.0, 0.30, 0.28, 1.0, eps_ce);
+    auto sb_yb = solve_slave_boson_sweep(8, 0.01, 1.0, 0.30, 1.30, 1.0, eps_yb);
+    auto sb_yb_can = solve_slave_boson_sweep(8, 0.01, 1.0, 0.30, 1.30, 2.0, eps_yb_can);
+    auto dump_sb = [&](const std::string& label, const SBSummary& s) {
+        js << "    \"" << label << "\": {\n";
+        js << "      \"c_hartree\": " << s.c_hartree << ",\n";
+        js << "      \"has_multimodal_branch\": " << (s.has_multimodal_branch ? "true" : "false") << ",\n";
+        js << "      \"eps_f_FOVT_maxwell_eV\": " << s.eps_f_FOVT_maxwell_eV << ",\n";
+        js << "      \"nf_hi_at_FOVT\": " << s.nf_hi_at_FOVT << ",\n";
+        js << "      \"nf_lo_at_FOVT\": " << s.nf_lo_at_FOVT << ",\n";
+        js << "      \"TK_hi_at_FOVT_K\": " << s.TK_hi_at_FOVT_K << ",\n";
+        js << "      \"TK_lo_at_FOVT_K\": " << s.TK_lo_at_FOVT_K << ",\n";
+        js << "      \"eps_f_spinodal_lo_eV\": " << s.eps_f_spinodal_lo_eV << ",\n";
+        js << "      \"eps_f_spinodal_hi_eV\": " << s.eps_f_spinodal_hi_eV << ",\n";
+        js << "      \"points\": [\n";
+        for (size_t i = 0; i < s.sweep.size(); ++i) {
+            const auto& v = s.sweep[i];
+            js << "        {\"eps_f_eV\": " << v.eps_f_eV
+               << ", \"n_stable_min\": " << v.n_stable_min
+               << ", \"n_f_eq\": " << v.n_f_eq
+               << ", \"E_eq_eV\": " << v.E_eq_eV
+               << ", \"T_K_eq_K\": " << v.T_K_eq_K
+               << ", \"chi_v_eq_per_eV\": " << v.chi_v_eq_per_eV
+               << ", \"TK_eq_over_DeltaSO\": " << v.TK_eq_over_DeltaSO
+               << ", \"n_f_hi_branch\": " << v.n_f_hi_branch
+               << ", \"E_hi_branch_eV\": " << v.E_hi_branch_eV
+               << ", \"n_f_lo_branch\": " << v.n_f_lo_branch
+               << ", \"E_lo_branch_eV\": " << v.E_lo_branch_eV
+               << "}" << (i + 1 < s.sweep.size() ? "," : "") << "\n";
         }
-        js << "    ]";
+        js << "      ]\n    }";
     };
     js << "  \"module_B_slave_boson\": {\n";
-    dump_sb("Ce_N6_Delta0p10", sb_ce);
+    dump_sb("Ce_N6_Delta0p10_fixed_bath", sb_ce);
     js << ",\n";
-    dump_sb("Yb_N8_Delta0p01", sb_yb);
+    dump_sb("Yb_N8_Delta0p01_fixed_bath", sb_yb);
+    js << ",\n";
+    dump_sb("Yb_N8_Delta0p01_canonical_ntot", sb_yb_can);
     js << "\n  },\n";
 
     // Module C: 2D Matsubara Eliashberg solver
     js << "  \"module_C_eliashberg\": {\n";
     js << "    \"N_fs\": " << N_fs_prod << ", \"N_w\": " << N_w_prod << ",\n";
-    // C1: AFM -> FM crossover sweep (fixed T = 0.010, g_s = 1.6, delta = 0.15, w_s = 0.5)
     js << "    \"afm_fm_crossover\": [\n";
     const int n_fm_pts = smoke ? 7 : 17;
-    double fm_cross_ratio = -1.0;
-    double prev_dp = 0.0, prev_r = 0.0;
     for (int i = 0; i < n_fm_pts; ++i) {
-        double r = (smoke ? 0.5 : 0.2) * i; // w_FM / w_AF in [0, 3.2]
+        double r = (smoke ? 0.5 : 0.2) * i;
         auto eo = solve_eliashberg(N_fs_prod, N_w_prod, 0.010, 1.0, r, 1.6, 0.15, 0.15, 0.5,
                                    0.0, 0.2, 0.5, 0.0, false);
-        double dp = eo.lambda_d - eo.lambda_p;
-        if (i > 0 && prev_dp > 0.0 && dp <= 0.0 && fm_cross_ratio < 0.0) {
-            fm_cross_ratio = prev_r + (r - prev_r) * prev_dp / (prev_dp - dp);
-        }
-        prev_dp = dp; prev_r = r;
         js << "      {\"wFM_over_wAF\": " << r
            << ", \"lambda_d\": " << eo.lambda_d
            << ", \"lambda_p\": " << eo.lambda_p
@@ -637,9 +786,16 @@ int main(int argc, char** argv) {
            << "}" << (i + 1 < n_fm_pts ? "," : "") << "\n";
     }
     js << "    ],\n";
-    js << "    \"fm_over_af_singlet_triplet_crossing\": " << fm_cross_ratio << ",\n";
+    // Directly solved crossing (bisection on lambda_d(r) - lambda_p(r) = 0)
+    auto cx_prod = solve_eliashberg_fm_af_crossing(N_fs_prod, N_w_prod, 0.010, 1.0, 1.6, 0.15, 0.15, 0.5);
+    js << "    \"fm_over_af_singlet_triplet_crossing_direct\": {\n";
+    js << "      \"r_cross\": " << cx_prod.r_cross << ",\n";
+    js << "      \"lambda_d_at_cross\": " << cx_prod.lambda_d_at_cross << ",\n";
+    js << "      \"lambda_p_at_cross\": " << cx_prod.lambda_p_at_cross << ",\n";
+    js << "      \"Z0_at_cross\": " << cx_prod.Z0_at_cross << "\n";
+    js << "    },\n";
 
-    // C2: Pure AFM d-wave vs FM+AFM triplet T_c/w_s (both moderate g_s=1.8 and strong g_s=3.6!)
+    // Benchmark T_c / (2 w_s) at production grid
     double tc_ce_afm = solve_eliashberg_tc(0, N_fs_prod, N_w_prod, 1.0, 0.0, 1.8, 0.12, 0.12, 0.5, 0.0, 0.2, 0.5, 0.0, false);
     double tc_yb_mix_p = solve_eliashberg_tc(1, N_fs_prod, N_w_prod, 0.4, 1.2, 1.8, 0.12, 0.12, 0.5, 0.0, 0.2, 0.5, 0.0, false);
     double tc_yb_mix_d = solve_eliashberg_tc(0, N_fs_prod, N_w_prod, 0.4, 1.2, 1.8, 0.12, 0.12, 0.5, 0.0, 0.2, 0.5, 0.0, false);
@@ -655,7 +811,7 @@ int main(int argc, char** argv) {
     js << "      \"strong_Yb_FM_p_wave_gs3p6\": " << tc_yb_fm_p_strong << "\n";
     js << "    },\n";
 
-    // C3: Valence-fluctuation softness eta_v sweep (s-wave vs d-wave competition)
+    // Valence-fluctuation softness eta_v sweep
     js << "    \"cvf_eta_sweep\": [\n";
     std::vector<double> etas = {0.03, 0.06, 0.10, 0.18, 0.30, 0.50};
     for (size_t i = 0; i < etas.size(); ++i) {
@@ -670,7 +826,7 @@ int main(int argc, char** argv) {
     }
     js << "    ],\n";
 
-    // C4: Impurity scattering sweep (d-wave vs p-wave vs CVF s-wave)
+    // Impurity scattering sweep
     js << "    \"impurity_sweep\": [\n";
     std::vector<double> gimps = {0.0, 0.005, 0.01, 0.02, 0.04, 0.08};
     for (size_t i = 0; i < gimps.size(); ++i) {
@@ -688,7 +844,7 @@ int main(int argc, char** argv) {
     }
     js << "    ],\n";
 
-    // C5: Explicit (N_fs, N_w) convergence table at (T=0.010, w_AF=1, w_FM=0.6, g_s=1.6)
+    // C5a: Pointwise (N_fs, N_w) convergence at (T=0.010, w_AF=1, w_FM=0.6, g_s=1.6)
     js << "    \"convergence\": [\n";
     std::vector<std::pair<int, int>> grids = smoke
         ? std::vector<std::pair<int, int>>{{16, 8}, {24, 12}}
@@ -701,10 +857,51 @@ int main(int argc, char** argv) {
            << ", \"Z0\": " << eo.Z0
            << "}" << (i + 1 < grids.size() ? "," : "") << "\n";
     }
+    js << "    ],\n";
+
+    // C5b: SEPARATE convergence of the directly solved crossing r_cross = (w_FM/w_AF)_*
+    // (coupled + decoupled N_fs vs N_w checks)
+    js << "    \"crossing_convergence\": [\n";
+    std::vector<std::pair<int, int>> cx_grids = smoke
+        ? std::vector<std::pair<int, int>>{{16, 8}, {24, 12}}
+        : std::vector<std::pair<int, int>>{{16, 8}, {24, 12}, {32, 16}, {40, 20}, {48, 24}, {64, 32}, {64, 20}, {40, 40}};
+    for (size_t i = 0; i < cx_grids.size(); ++i) {
+        auto cx = solve_eliashberg_fm_af_crossing(cx_grids[i].first, cx_grids[i].second, 0.010, 1.0, 1.6, 0.15, 0.15, 0.5);
+        js << "      {\"N_fs\": " << cx_grids[i].first << ", \"N_w\": " << cx_grids[i].second
+           << ", \"r_cross\": " << cx.r_cross
+           << ", \"lambda_d_at_cross\": " << cx.lambda_d_at_cross
+           << ", \"lambda_p_at_cross\": " << cx.lambda_p_at_cross
+           << ", \"Z0_at_cross\": " << cx.Z0_at_cross
+           << "}" << (i + 1 < cx_grids.size() ? "," : "") << "\n";
+    }
+    js << "    ],\n";
+
+    // C5c: SEPARATE convergence of T_c / (2 w_s) and Matsubara cutoff Omega_max = (2*N_w - 1)*pi*T_c
+    js << "    \"tc_convergence\": [\n";
+    std::vector<std::pair<int, int>> tc_grids = smoke
+        ? std::vector<std::pair<int, int>>{{16, 8}, {24, 12}}
+        : std::vector<std::pair<int, int>>{{24, 12}, {32, 16}, {40, 20}, {48, 24}, {64, 20}, {40, 40}, {40, 64}, {40, 80}, {40, 100}};
+    for (size_t i = 0; i < tc_grids.size(); ++i) {
+        int nfs = tc_grids[i].first, nw = tc_grids[i].second;
+        double tc_d = solve_eliashberg_tc(0, nfs, nw, 1.0, 0.0, 1.8, 0.12, 0.12, 0.5, 0.0, 0.2, 0.5, 0.0, false);
+        double tc_d36 = solve_eliashberg_tc(0, nfs, nw, 1.0, 0.0, 3.6, 0.12, 0.12, 0.5, 0.0, 0.2, 0.5, 0.0, false);
+        double tc_s = solve_eliashberg_tc(2, nfs, nw, 0.2, 0.0, 0.5, 0.30, 0.30, 0.5, 1.2, 0.08, 0.5, 0.0, true);
+        double tc_p36 = solve_eliashberg_tc(1, nfs, nw, 0.15, 1.0, 3.6, 0.12, 0.12, 0.5, 0.0, 0.2, 0.5, 0.0, false);
+        double omax_d = (2.0 * nw - 1.0) * kPi * tc_d;
+        double omax_d36 = (2.0 * nw - 1.0) * kPi * tc_d36;
+        double omax_s = (2.0 * nw - 1.0) * kPi * tc_s;
+        js << "      {\"N_fs\": " << nfs << ", \"N_w\": " << nw
+           << ", \"Tc_Ce_AFM_d_gs1p8\": " << tc_d << ", \"Omega_max_d_gs1p8\": " << omax_d
+           << ", \"Tc_Ce_AFM_d_gs3p6\": " << tc_d36 << ", \"Omega_max_d_gs3p6\": " << omax_d36
+           << ", \"Tc_CVF_s\": " << tc_s << ", \"Omega_max_s\": " << omax_s
+           << ", \"Tc_Yb_FM_p_gs3p6\": " << tc_p36
+           << "}" << (i + 1 < tc_grids.size() ? "," : "") << "\n";
+    }
     js << "    ]\n  },\n";
 
-    // Module D: Abrikosov-Gor'kov curve + MC synthetic catalog + counterfactual ablations
+    // Module D: Abrikosov-Gor'kov curve + illustrative MC scenarios
     js << "  \"module_D_ag_and_mc\": {\n";
+    js << "    \"model_scope_note\": \"Illustrative assumed-parameter simulation scenarios; NOT an empirically constrained ranking of intrinsic causes.\",\n";
     js << "    \"ag_curve\": [\n";
     std::vector<double> gr = {0.0, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.85, 0.881938, 0.9};
     for (size_t i = 0; i < gr.size(); ++i) {

@@ -1,10 +1,10 @@
 {
-  "schema": "pc2067-source-audit/1",
+  "schema": "pc2067-source-audit/2",
   "counts": {
-    "checked_by_calculation": 10,
-    "calc_pass": 9,
+    "checked_by_calculation": 11,
+    "calc_pass": 10,
     "calc_discrepancy": 1,
-    "manual_reading_only": 10
+    "manual_reading_only": 11
   },
   "checked_by_calculation": [
     {
@@ -15,7 +15,7 @@
       "residual": 0.231845,
       "tolerance": 0.25,
       "outcome": "PASS",
-      "note": "SI recomputation gives -2.304464332 mJ/mol (hf=-3.553938147, alpha=1.17618824, gamma=0.07328557494). Check whether reported -3 mJ/mol rounds from exact value."
+      "note": "SI recomputation gives -2.304464332 mJ/mol (hf=-3.553938147, alpha=1.17618824, gamma=0.07328557494)."
     },
     {
       "id": "CALC-02",
@@ -35,7 +35,7 @@
       "residual": 11.53849648,
       "tolerance": 0.25,
       "outcome": "DISCREPANCY",
-      "note": "Exact 3D free-electron formula -(3/(4*pi^2))*gamma*Delta^2 = -12.53849648 uJ/mol at Delta=10 mK (12.5x discrepancy vs printed -1 uJ/mol; note weak-coupling Delta at T_c=2 mK gives -1.56 uJ/mol). Qualitative bound |F_BCS| << |F_AFM2| still holds strongly (~184x)."
+      "note": "Exact 3D free-electron formula -(3/(4*pi^2))*gamma*Delta^2 = -12.53849648 uJ/mol at Delta=10 mK (12.5x discrepancy vs printed -1 uJ/mol; weak-coupling Delta at T_c=2 mK gives -1.56 uJ/mol). Qualitative bound |F_BCS| << |F_AFM2| remains valid (~184x)."
     },
     {
       "id": "CALC-04",
@@ -95,73 +95,83 @@
       "residual": 0.007936507936507856,
       "tolerance": 0.02,
       "outcome": "PASS",
-      "note": "1 - 1/6 = 0.8333 (rounds to 0.83-0.84). Exact Newns-Read T_K = tDelta/sin(pi*nf/N) yields lower floor n_f ~ 0.66."
+      "note": "1 - 1/6 = 0.8333. Exact Newns-Read T_K = tDelta/sin(pi*nf/N) yields lower floor n_f ~ 0.66."
     },
     {
       "id": "CALC-10",
       "source": "arXiv:0905.2625v1 (Pfleiderer, RMP 81, 1551, 2009)",
-      "claim_or_equation": "Tables 1-5: Ce ambient-P vs pressure-only catalog parity check",
+      "claim_or_equation": "Tables 1-5: Ce strict-bulk ambient-P catalog parity check (CeNi2Ge2 & YbRh2Si2 separated)",
       "audit_class": "checked_by_calculation",
       "residual": 0.0,
       "tolerance": 0.0,
       "outcome": "PASS",
-      "note": "Catalog includes Pfleiderer 2009 ambient-P Ce HFSCs (CeCu2Si2, CeCoIn5, CeIrIn5, CePt3Si) plus Ce2CoIn8 (2002) and post-2009 discoveries (Ce2PdIn8, Ce3PdIn11, Ce3PtIn11, CeRh2As2); CeNi2Ge2 separated as incipient/borderline."
+      "note": "9 strict-bulk Ce HFSCs vs 1 strict-bulk Yb HFSC (beta-YbAlB4); CeNi2Ge2 and YbRh2Si2 placed symmetrically in incipient_or_heterogeneous_ambient."
+    },
+    {
+      "id": "CALC-11",
+      "source": "arXiv:cond-mat/0608422 (Torikachvili et al., PNAS 104, 9960, 2007)",
+      "claim_or_equation": "Table I & Fig. 2: Complete 6-member YbT2Zn20 cohort with measured 20 mK transport floor",
+      "audit_class": "checked_by_calculation",
+      "residual": 0.0,
+      "tolerance": 0.0,
+      "outcome": "PASS",
+      "note": "All 6 YbT2Zn20 (T=Fe,Co,Ru,Rh,Os,Ir; gamma=520..7900 mJ/mol K^2) measured in transport down to 0.020 K (C(T): 0.050 K for YbCo2Zn20, 0.400 K for the other 5); 0/6 superconducting."
     }
   ],
   "manual_reading_only": [
     {
       "id": "MAN-01",
       "source": "arXiv:0905.2625v1 (card source 1)",
-      "claim_or_equation": "Rev. Mod. Phys. 81, 1551 (2009): Sec. on beta-YbAlB4 & Tables 1-5 heavy-fermion parameters",
+      "claim_or_equation": "Rev. Mod. Phys. 81, 1551 (2009): Sec. on beta-YbAlB4, CeNi2Ge2 & Tables 1-5",
       "audit_class": "manual_reading_only",
-      "note": "Read from arXiv HTML conversion; no full PDF equation reproduction for U/Pr material narratives."
+      "note": "Read from arXiv HTML conversion."
     },
     {
       "id": "MAN-02",
       "source": "Nature Physics 22, 713-719 (2026), doi:10.1038/s41567-026-03247-x (card source 2)",
-      "claim_or_equation": "Odd-parity SC underpinned by AFM1 and boosted by electro-nuclear AFM2 SDW below T_A = 1.5 mK",
+      "claim_or_equation": "Fig. 1B-D percolation (Re Z = 0; sample B vanishes only at T_A = 1.5 mK; no bulk Delta C jump at 5 or 8 mK)",
       "audit_class": "manual_reading_only",
-      "note": "Journal URL returned HTTP 503 to bare curl; full preprint arXiv:2502.06420v1 opened and read."
+      "note": "Journal URL returned HTTP 503 to bare curl; full preprint arXiv:2502.06420v1 HTML opened and read."
     },
     {
       "id": "MAN-03",
       "source": "arXiv:1901.00684v1 (card source 3)",
-      "claim_or_equation": "Table 3 typical U, H_SO, CF, H_ex scales for La vs Ac; observation of zero FM SC in Ce or Yb",
+      "claim_or_equation": "Table 3 typical U, H_SO, CF, H_ex scales for La vs Ac; zero FM SC in Ce or Yb",
       "audit_class": "manual_reading_only",
-      "note": "Read from arXiv HTML conversion (JPSJ 88, 022001, 2019)."
+      "note": "Read from arXiv HTML conversion."
     },
     {
       "id": "MAN-04",
       "source": "arXiv:0910.3110v1 (Flouquet & Harima, 2009)",
-      "claim_or_equation": "Delta_Yb ~ (1/10) Delta_Ce (citing Knebel et al. JPSJ 75, 114709, 2006), Delta_SO/Delta_BW ~20x jump, high Yb vapor pressure",
+      "claim_or_equation": "Delta_Yb ~ (1/10) Delta_Ce, Delta_SO/Delta_BW ~20x jump, high Yb vapor pressure",
       "audit_class": "manual_reading_only",
       "note": "Read from PDF text extraction via Ghostscript 9.52."
     },
     {
       "id": "MAN-05",
       "source": "arXiv:1009.5757v1 (Watanabe & Miyake, PRL 105, 186403, 2010)",
-      "claim_or_equation": "Eqs. (1)-(6): extended periodic Anderson model, critical valence fluctuation propagator chi_v(q, iw) = 1/(eta + Aq^2 + C|w|/q)",
+      "claim_or_equation": "Eqs. (1)-(6): extended periodic Anderson model, CVF propagator",
       "audit_class": "manual_reading_only",
-      "note": "Read from arXiv HTML conversion; used as functional form in Module C."
+      "note": "Read from arXiv HTML conversion."
     },
     {
       "id": "MAN-06",
       "source": "arXiv:1202.1862v1 (Watanabe & Miyake, JPCM 23, 094217, 2011)",
-      "claim_or_equation": "Sec. 2.1 Eq. (1): valence-fluctuation-mediated pairing near FOVT QCEP in CeCu2(Si/Ge)2, CeIrIn5, beta-YbAlB4",
+      "claim_or_equation": "Sec. 2.1 Eq. (1): valence-fluctuation-mediated pairing",
       "audit_class": "manual_reading_only",
       "note": "Read from arXiv HTML conversion."
     },
     {
       "id": "MAN-07",
       "source": "arXiv:1705.05593v1 (Stewart, Adv. Phys. 66, 75, 2017)",
-      "claim_or_equation": "Sec. 1-2 UcS criteria (Eqs. 1-4, T_c < Theta_D < T_F contrast Re vs CeCu2Si2)",
+      "claim_or_equation": "Sec. 1-2 UcS criteria",
       "audit_class": "manual_reading_only",
       "note": "Pages 1-18 read from PDF text extraction."
     },
     {
       "id": "MAN-08",
       "source": "arXiv:1707.03006v1 (Schuberth et al., Science 351, 485, 2016)",
-      "claim_or_equation": "Sec. .9 comparison of YbRh2Si2 (T_c=2 mK) and beta-YbAlB4 (T_c=80 mK) with Ce/Pr spread",
+      "claim_or_equation": "<3% Meissner volume at 0.012 mT near 2 mK; 30.3% Yb nuclear-spin abundance",
       "audit_class": "manual_reading_only",
       "note": "Read from arXiv HTML conversion."
     },
@@ -170,14 +180,21 @@
       "source": "Shannon, Acta Cryst. A32, 751 (1976)",
       "claim_or_equation": "CN=8 ionic radii Ce3+=1.143 A, Ce4+=0.97 A, Yb3+=0.985 A, Yb2+=1.14 A",
       "audit_class": "manual_reading_only",
-      "note": "Standard crystallographic reference; volume ratios recomputed in certs."
+      "note": "Volume ratios recomputed in certs."
     },
     {
       "id": "MAN-10",
-      "source": "Khim et al., Science 373, 1012 (2021); Kaczorowski et al. (2009); Kratochvilova et al. (2015); Prokleska et al. (2015); Chen et al. (2002); Ren et al. (2014); Squire et al. (2023)",
-      "claim_or_equation": "Post-2009 & Ce2CoIn8 discovery parameters (T_c, gamma, P_c) in data/hf_catalog.json",
+      "source": "Khim et al. (2021); Kaczorowski et al. (2009); Kratochvilova et al. (2015); Prokleska et al. (2015); Chen et al. (2002); Ren et al. (2014); Squire et al. (2023)",
+      "claim_or_equation": "Post-2009 & Ce2CoIn8 discovery parameters in data/hf_catalog.json",
       "audit_class": "manual_reading_only",
-      "note": "Parameters cross-checked via literature search; exact citations stored in data/hf_catalog.json."
+      "note": "Citations stored in data/hf_catalog.json."
+    },
+    {
+      "id": "MAN-11",
+      "source": "arXiv:cond-mat/0608422 (Torikachvili et al., PNAS 104, 9960, 2007) & arXiv:cond-mat/0302325 (Tsujii et al., 2003)",
+      "claim_or_equation": "Torikachvili Table I & Fig. 2 (20 mK transport, 50 mK/400 mK specific heat); Tsujii Table 1 Fermi-liquid selection",
+      "audit_class": "manual_reading_only",
+      "note": "PDF text extracted via Ghostscript 9.52."
     }
   ],
   "engine_mode": "production"
