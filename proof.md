@@ -1,16 +1,16 @@
-# PC-2067 Mathematical Proofs, Numerical Results, and Primary-Source Audit (revision-1)
+# PC-2067 Mathematical Proofs, Numerical Results, and Primary-Source Audit (revision-2)
 
 **Problem:** [PC-2067](https://openrsi.foundation/openrsi-physics/#commons/p/PC-2067) (`PC-002067`) — *"Rarity of ambient-pressure heavy-fermion superconductivity in Yb intermetallics compared with Ce."*
 
-**Classification:** **Partial result** (does not prove an ab initio theorem predicting $T_c$ across all Ce/Yb intermetallics, does not rule out undiscovered ambient-pressure Yb heavy-fermion superconductors below current cryogenic floors, does not empirically rank intrinsic causes without independent constraints on sample suppression, selection, and screening depth, and does not assign a pairing symmetry to $\mathrm{YbRh}_2\mathrm{Si}_2$ from a 2D circular-FS model).
+**Classification:** **Partial result** (does not prove an ab initio theorem predicting $T_c$ across all Ce/Yb intermetallics, does not rule out undiscovered ambient-pressure Yb heavy-fermion superconductors below current cryogenic floors, does not establish an empirical population Bayes factor between `M_scale` and `M_prev` from assumed cohort sizes, does not empirically rank intrinsic causes without independent constraints on sample suppression, selection, and screening depth, and does not assign a pairing symmetry to $\mathrm{YbRh}_2\mathrm{Si}_2$ from a 2D circular-FS model).
 
 ---
 
 ## 1. Executive Synthesis & Bounded Conclusions
 
-Our `revision-1` analysis separates **exact model theorems**, **empirical catalog shifts under symmetric bulk criteria and measured censoring limits**, and **assumed illustrative simulation scenarios**:
+Our `revision-2` analysis separates **exact model theorems**, **sourced empirical counts and denominator-free shifts**, and **non-empirical hypothetical scenarios**:
 
-1. **Empirical shift (not an empirical ranking of causes):** Once both families are held to the **same** strict bulk thermodynamic criterion ($\Delta C$ jump and/or substantial Meissner volume fraction), **both** $\mathrm{CeNi}_2\mathrm{Ge}_2$ and $\mathrm{YbRh}_2\mathrm{Si}_2$ are separated into `incipient_or_heterogeneous_ambient`, leaving `9` strict-bulk Ce HFSCs vs. `1` strict-bulk Yb HFSC ($\beta\text{-YbAlB}_4$, $80\,\mathrm{mK}$). Over outcome-independent external denominators `(N_Ce, N_Yb) = (30, 30)` with the measured `20 mK` transport floor from Torikachvili et al. (*PNAS* **104**, 9960, 2007, Fig. 2), strict bulk gives $\hat\alpha = 0.0237$ (95% CI $[0.0128, 0.0522]$), $\mathrm{BF}(M_{\rm scale}/M_0) = 563$, and **$\mathrm{BF}(M_{\rm scale}/M_{\rm prev}) = 5.18$** (moderate evidence, NOT decisive $10^{14}$!). Only when percolative $\mathrm{YbRh}_2\mathrm{Si}_2$ (`1.5–7.9 mK`) is added under Criterion B does $\mathrm{BF}(M_{\rm scale}/M_{\rm prev})$ jump to $10^{11}\text{–}10^{19}$. Similarly, removing the outcome-dependent pressure-cohort denominator leaves the pressure-only fraction among known HFSCs statistically indistinguishable (`9/24` vs. `1/1`, Fisher $p = 0.400$; incl. heterogeneous `10/25` vs. `2/2`, $p = 0.188$).
+1. **Empirical shift (strictly without assumed-cohort Bayes-factor claims):** Once both families are held to the **same** strict bulk thermodynamic criterion ($\Delta C$ jump and/or substantial Meissner volume fraction), **both** $\mathrm{CeNi}_2\mathrm{Ge}_2$ and $\mathrm{YbRh}_2\mathrm{Si}_2$ are separated into `incipient_or_heterogeneous_ambient`, leaving `9` strict-bulk Ce ambient-pressure HFSCs vs. `1` strict-bulk Yb ambient-pressure HFSC ($\beta\text{-YbAlB}_4$, $80\,\mathrm{mK}$). The denominator-free conditional $T_c$ ratio (vs. Ce bulk geometric mean $0.5453\,\mathrm{K}$) is **`0.1467`** ($\beta\text{-YbAlB}_4$ only) and **`0.0201–0.0461`** when percolative $\mathrm{YbRh}_2\mathrm{Si}_2$ (`1.5–7.9 mK`) is included separately. Strictly among known HFSCs (no convenience-control denominator), the **pressure-only** fractions are **`15/24` (`62.5%`, Ce) vs. `0/1` (`0.0%`, Yb)** strict bulk (Fisher two-sided $p = 0.400$; **ambient-pressure** fractions: `9/24` vs. `1/1`), and **`15/25` (`60.0%`, Ce) vs. `0/2` (`0.0%`, Yb)** incl. heterogeneous ($p = 0.188$; **ambient-pressure** fractions: `10/25` vs. `2/2`). Because our sourced catalog lists only **`7` Yb controls measured down to `20 mK`** (plus `1` at `40 mK` and `1` at `340 mK`) rather than an exhaustive outcome-independent survey, we **remove** all assumed-cohort Bayes-factor claims (such as `5.18` at `30/30 @ 20 mK`, which shifts to `1.38` at `10/10 @ 20 mK`, `28.3` at `100/100 @ 20 mK`, and `0.341` at `30/30 @ 10 mK`) from the empirical conclusions and present them solely as **hypothetical scenarios** in Section 7.3.
 2. **Exact theoretical mechanisms (model-level):** We prove the canonical electron–hole map preserving $+U_{fc} n_h n_{\tilde c}$ while reversing $\partial|\epsilon|/\partial P$, the exact **regularized** finite-$U$ Schrieffer–Wolff pressure derivative, the Doniach Lambert-$W_{-1}$ crossing and exact de Gennes ratio $9/5$, the exact $T=0$ Read–Newns variational free energy $E_{\rm RN}(n_f)$ locating the thermodynamic Maxwell FOVT separately from spinodal branch loss, the 2D AFM+FM harmonic crossing $3 a_2 / b_1$, and the Abrikosov–Gor'kov limit $\Gamma_c/(k_B T_{c0}) = \pi/(2e^{\gamma_E})$.
 3. **Illustrative simulations:** Our 200,000-sample Monte Carlo ablations and 2D Matsubara Eliashberg sweeps illustrate *assumed-parameter* scenarios (e.g., how scale compression, FM admixture, and AG pair-breaking interact nonlinearly within the chosen toy parameters) — they do **not** provide an empirically constrained ranking of intrinsic mechanisms in nature.
 
@@ -127,37 +127,39 @@ Natural Ce: `0%` $I\neq 0$. Natural Yb: `30.189%` IUPAC ($^{171}\mathrm{Yb}$ `14
 - Other measured/reported controls: `YbIr2Si2` (`0.020 K` transport / `0.050 K` $C(T)$, Hossain 2005), `Yb2Pd2In` (`0.040 K`), `YbNi2B2C` (`0.340 K`, Yatskar et al. *PRB* **54**, R3772, 1996), `CeCu6` (`0.040 K`), `CeAl3` (`0.020 K`), `CeRu2Si2` (`0.020 K`). The remaining `6` Yb and `6` Ce controls whose primary PDFs were not opened for exact $T_{\min}$ are tagged `unverified_assumed_floor` and excluded from primary statistics (shown only in `left_censored_bayes_legacy_all_controls_sensitivity`).
 - *Note on `Tsujii et al. (2003) cond-mat/0302325` Table 1:* selected for Fermi-liquid Kadowaki–Woods universality (excluding `CeCu2Si2`), so it is **not** an unbiased SC prevalence denominator.
 
-### 7.3 Outcome-independent denominators & pressure-only test
-- **Removed outcome-dependent denominator:** The earlier ratio `15 / (9 + 15 + 9)` vs. `0 / (2 + 0 + 13)` ($p = 0.00165$) mixed exhaustively collected SCs with a convenience non-SC control list and is discarded. Conditioned strictly on **known HFSCs**, the pressure-only split is `9/24` (`Ce`) vs. `1/1` (`Yb`), Fisher **$p = 0.400$** (incl. heterogeneous `10/25` vs. `2/2`, **$p = 0.188$**): raw counts (`15` vs. `0`) are striking, but the ratio is not statistically resolved at $n_{\rm Yb} = 1\text{–}2$.
+### 7.3 Pressure-only split, denominator-free shift, and hypothetical assumed-cohort scenarios
+- **Removed outcome-dependent denominator:** The earlier ratio `15 / (9 + 15 + 9)` vs. `0 / (2 + 0 + 13)` ($p = 0.00165$) mixed exhaustively collected SCs with a convenience non-SC control list and is discarded. Conditioned strictly on **known HFSCs**, the **pressure-only** fractions are **`15/24` (`62.5%`, Ce) vs. `0/1` (`0.0%`, Yb)** strict bulk (Fisher two-sided **$p = 0.400$**; **ambient-pressure** fractions are `9/24` vs. `1/1`), and **`15/25` (`60.0%`, Ce) vs. `0/2` (`0.0%`, Yb)** incl. heterogeneous (**$p = 0.188$**; **ambient-pressure** fractions are `10/25` vs. `2/2`). Raw counts (`15` vs. `0`) are striking, but the ratio is not statistically resolved at $n_{\rm Yb} = 1\text{–}2$.
 - **Denominator-free conditional $T_c$ shift** (vs. Ce bulk geometric mean $0.5453\,\mathrm{K}$): `0.1467` ($\beta\text{-YbAlB}_4$ only); `0.0201` (`+1.5 mK`), `0.0232` (`+2.0 mK`), `0.0367` (`+5.0 mK`), `0.0461` (`+7.9 mK`).
-- **Outcome-independent external denominator Fisher tests** (`k_Ce = 9, k_Yb = 1` strict bulk at `0.050 K`; `k_Ce = 10, k_Yb = 2` Criterion B at `0.002 K`):
+- **Hypothetical scenario sensitivity — NOT empirical evidence:** Because the sourced catalog contains only **`7` Yb controls with a measured `20 mK` floor** (`6` $\mathrm{Yb}T_2\mathrm{Zn}_{20}$ + `YbIr2Si2`; plus `1` at `40 mK` and `1` at `340 mK`) and only `3` measured Ce controls, the assumed-cohort tables below treat unobserved compounds as non-detections at an assumed uniform floor (`20 mK` or `10 mK`). They are **strictly hypothetical sensitivity scenarios** (excluded from all empirical conclusions):
 
-| $(N_{\rm Ce}, N_{\rm Yb})$ | Strict bulk `9` vs `1` ($p_2$, OR) | Criterion B `10` vs `2` ($p_2$, OR) |
+| Hypothetical $(N_{\rm Ce}, N_{\rm Yb})$ | Strict bulk `9` vs `1` @ `0.050 K` ($p_2$, OR) | Criterion B `10` vs `2` @ `0.002 K` ($p_2$, OR) |
 | --- | --- | --- |
+| `(10, 10)` | `0.00108` ($\infty$) | — |
 | `(20, 20)` | `0.00836` (`15.5`) | `0.01381` (`9.0`) |
 | `(30, 30)` | `0.01218` (`12.4`) | `0.02115` (`7.0`) |
 | `(50, 50)` | `0.01566` (`10.8`) | `0.02775` (`6.0`) |
 | `(100, 100)` | `0.01849` (`9.8`) | `0.03304` (`5.4`) |
-| `(100, 50)` | **`0.1657`** (`4.8`) | **`0.3385`** (`2.7`) |
+| `(100, 50)` | `0.1657` (`4.8`) | `0.3385` (`2.7`) |
 | `(50, 100)` | `0.000223` (`21.7`) | `0.000317` (`12.3`) |
 
-- **Left-censored log-normal Bayes factors on outcome-independent external denominators ($T_{\min} = 20\,\mathrm{mK}$ transport floor):**
-
-| Denominator / Yb Case | $\hat\alpha_{\rm MLE}$ (95% CI) | $\mathrm{BF}(M_{\rm scale}/M_0)$ | $\mathrm{BF}(M_{\rm prev}/M_0)$ | $\mathrm{BF}(M_{\rm scale}/M_{\rm prev})$ |
+| Hypothetical scenario (uniform assumed floor) | $\hat\alpha_{\rm MLE}$ (95% CI) | $\mathrm{BF}(M_{\rm scale}/M_0)$ | $\mathrm{BF}(M_{\rm prev}/M_0)$ | $\mathrm{BF}(M_{\rm scale}/M_{\rm prev})$ |
 | --- | --- | --- | --- | --- |
-| `(30,30)` **strict bulk ($\beta\text{-YbAlB}_4$ only)** | `0.0237` (`[0.0128, 0.0522]`) | `563` | `109` | **`5.18`** |
-| `(30,30)` `+ YbRh2Si2 @ 1.5 mK (T_A)` | `0.0144` (`[0.0074, 0.0258]`) | `5.32e+20` | `18.3` | `2.91e+19` |
-| `(30,30)` `+ YbRh2Si2 @ 2.0 mK (Schuberth)` | `0.0157` (`[0.0084, 0.0280]`) | `2.02e+19` | `18.3` | `1.11e+18` |
-| `(30,30)` `+ YbRh2Si2 @ 5.0 mK (Levitin perc.)` | `0.0193` (`[0.0108, 0.0345]`) | `9.09e+14` | `18.3` | `4.97e+13` |
-| `(30,30)` `+ YbRh2Si2 @ 7.9 mK (Nguyen)` | `0.0219` (`[0.0122, 0.0390]`) | `7.66e+12` | `18.3` | `4.19e+11` |
-| `(50,50)` strict bulk | `0.0247` (`[0.0128, 0.0567]`) | `327` | `32.9` | **`9.92`** |
-| `(100,100)` strict bulk | `0.0247` (`[0.0128, 0.0642]`) | `236` | `8.34` | **`28.3`** |
-| `(100,50)` strict bulk | `0.1245` (`[0.0185, 0.4690]`) | `35.7` | `0.40` | `89.1` |
-| `(50,100)` strict bulk | `0.0178` (`[0.0104, 0.0280]`) | `1.00e+6` | `1.25e+5` | **`8.00`** |
-| Meas. controls (`9` Yb, `3` Ce; `p_Ce=0.75`) strict bulk | `0.0280` (`[0.0144, 0.0591]`) | `6751` | `2047` | **`3.30`** |
-| Meas. **specific-heat** floors (`8` Yb: `0.05–0.40 K`; `p_Ce=0.30`) strict bulk | `0.1245` (`[0.0390, 0.3974]`) | `112` | `0.52` | `214` |
+| `(10,10) @ 20 mK` strict bulk ($\beta\text{-YbAlB}_4$ only) | `0.0228` | `1.42e+7` | `1.03e+7` | **`1.38`** |
+| `(20,20) @ 20 mK` strict bulk | `0.0237` | `1433` | `454` | **`3.16`** |
+| `(30,30) @ 20 mK` strict bulk | `0.0237` (`[0.0128, 0.0522]`) | `563` | `109` | **`5.18`** |
+| `(50,50) @ 20 mK` strict bulk | `0.0247` (`[0.0128, 0.0567]`) | `327` | `32.9` | **`9.92`** |
+| `(100,100) @ 20 mK` strict bulk | `0.0247` (`[0.0128, 0.0642]`) | `236` | `8.34` | **`28.3`** |
+| `(30,30) @ 10 mK` strict bulk | **`0.1470`** | `37.0` | `109` | **`0.341`** *(favors $M_{\rm prev}$)* |
+| `(100,50) @ 20 mK` strict bulk | `0.1245` (`[0.0185, 0.4690]`) | `35.7` | `0.40` | `89.1` |
+| `(50,100) @ 20 mK` strict bulk | `0.0178` (`[0.0104, 0.0280]`) | `1.00e+6` | `1.25e+5` | `8.00` |
+| `(30,30) @ 20 mK` `+ YbRh2Si2 @ 1.5 mK (T_A)` | `0.0144` (`[0.0074, 0.0258]`) | `5.32e+20` | `18.3` | `2.91e+19` |
+| `(30,30) @ 20 mK` `+ YbRh2Si2 @ 2.0 mK (Schuberth)` | `0.0157` (`[0.0084, 0.0280]`) | `2.02e+19` | `18.3` | `1.11e+18` |
+| `(30,30) @ 20 mK` `+ YbRh2Si2 @ 5.0 mK (Levitin perc.)` | `0.0193` (`[0.0108, 0.0345]`) | `9.09e+14` | `18.3` | `4.97e+13` |
+| `(30,30) @ 20 mK` `+ YbRh2Si2 @ 7.9 mK (Nguyen)` | `0.0219` (`[0.0122, 0.0390]`) | `7.66e+12` | `18.3` | `4.19e+11` |
+| Non-exhaustive meas. controls (`9` Yb, `3` Ce; `p_Ce=0.75`) strict bulk | `0.0280` (`[0.0144, 0.0591]`) | `6751` | `2047` | `3.30` |
+| Non-exhaustive meas. **specific-heat** floors (`8` Yb: `0.05–0.40 K`; `p_Ce=0.30`) | `0.1245` (`[0.0390, 0.3974]`) | `112` | `0.52` | `214` |
 
-*(Key insight: under the strict bulk criterion, `BF(M_scale / M_prev)` drops by 12–13 orders of magnitude to `3.3–28` across equal matched denominators — demonstrating directly how strongly conclusions depend on whether percolative $\mathrm{YbRh}_2\mathrm{Si}_2$ is classified as bulk!)*
+*(Takeaway: across reasonable hypothetical cohort sizes and uniform floors, strict-bulk `BF(M_scale / M_prev)` swings from **`0.341`** [`30/30` at `10 mK`] to **`1.38`** [`10/10` at `20 mK`] to **`28.3`** [`100/100` at `20 mK`] — confirming that no empirical population Bayes factor between `M_scale` and `M_prev` can be claimed without an exhaustive outcome-independent survey with measured limits for every member.)*
 
 ### 7.4 Assumed illustrative Monte Carlo simulation scenarios (`N = 200,000`/scenario)
 These runs depend on **assumed** illustrative parameters (not empirically constrained distributions of sample suppression, selection, or screening depth) and illustrate nonlinear synergy *within that assumed model only*:
@@ -176,4 +178,4 @@ These runs depend on **assumed** illustrative parameters (not empirically constr
 ## 8. Primary-Source Audit & Honest Limitations
 
 - **`data/primary_sources_audit.json` (`pc2067-source-audit/2`):** `11` `checked_by_calculation` (`10` `PASS`, `1` `DISCREPANCY` = Levitin Eq. (S28)) and `11` `manual_reading_only`. Zero hardcoded verdict booleans.
-- **Limitations:** (1) We lack independent empirical constraints on sample suppression (matched RRR/cleanliness distributions), selection bias (exhaustive count of all synthesized Ce vs. Yb intermetallics), and screening depth (most non-SC controls lack published calorimetry below `0.4 K`). Consequently, we do **not** rank intrinsic causes empirically. (2) Under the strict bulk criterion, only `1` Yb HFSC ($\beta\text{-YbAlB}_4$) is confirmed; the `5.18–28` Bayes factors against `M_prev` on matched denominators are sensitive to $N_{\rm Ce}/N_{\rm Yb}$ and censoring floor. (3) The Eliashberg model is an idealized 2D circular-FS phenomenological calculation and does not determine $\mathrm{YbRh}_2\mathrm{Si}_2$'s pairing symmetry. (4) Read–Newns uses the large-$D$ flat-band limit ($O(T_K/D)$ shift $\sim 1.8\,\mathrm{meV}$ at $\epsilon_f = -0.35\,\mathrm{eV}$). (5) `Nature Physics 22, 713` returned HTTP `503` to bare `curl`; primary text/equations were read from `arXiv:2502.06420v1`.
+- **Limitations:** (1) We lack independent empirical constraints on sample suppression (matched RRR/cleanliness distributions), selection bias (exhaustive count of all synthesized Ce vs. Yb intermetallics), and screening depth (only `7` Yb controls in the catalog have a measured `20 mK` floor, and most non-SC controls lack published calorimetry below `0.4 K`). Consequently, we neither rank intrinsic causes empirically nor claim an empirical population Bayes factor between `M_scale` and `M_prev`. (2) Under the strict bulk criterion, only `1` Yb HFSC ($\beta\text{-YbAlB}_4$) is confirmed; hypothetical assumed-cohort `BF(M_scale / M_prev)` spans `0.341` (`30/30 @ 10 mK`) to `1.38` (`10/10 @ 20 mK`) to `28.3` (`100/100 @ 20 mK`). (3) The Eliashberg model is an idealized 2D circular-FS phenomenological calculation and does not determine $\mathrm{YbRh}_2\mathrm{Si}_2$'s pairing symmetry. (4) Read–Newns uses the large-$D$ flat-band limit ($O(T_K/D)$ shift $\sim 1.8\,\mathrm{meV}$ at $\epsilon_f = -0.35\,\mathrm{eV}$). (5) `Nature Physics 22, 713` returned HTTP `503` to bare `curl`; primary text/equations were read from `arXiv:2502.06420v1`.

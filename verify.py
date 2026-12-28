@@ -7,11 +7,13 @@ PC-2067 Verification Suite (revision-1):
   - Symmetric bulk vs heterogeneous/percolative catalog statistics (CeNi2Ge2 & YbRh2Si2
     treated on equal footing; YbRh2Si2 analyzed separately at 1.5, 2.0, 5.0, 7.9 mK)
   - Measured censoring limits (incl. Torikachvili et al. Fig. 2 20 mK transport floor
-    for all 6 YbT2Zn20 and 50 mK / 400 mK specific-heat floors)
-  - Outcome-independent denominators (no Ce_pres/(Ce_amb+Ce_pres+handpicked_non_sc) bias)
+    for all 6 YbT2Zn20 and 50 mK / 400 mK specific-heat floors; 7 Yb total at 20 mK)
+  - Pressure-only vs ambient-pressure split strictly among known HFSCs (15/24 vs 0/1
+    strict bulk; 15/25 vs 0/2 incl. heterogeneous); assumed-cohort Bayes/Fisher grids
+    isolated strictly as non-empirical hypothetical scenarios (incl. 10 mK & N=10/100)
   - Dynamic primary-source audit (zero hardcoded verified/confirmed booleans)
   - Cross-check of C++17 production_summary.json against independent Python/mpmath
-  - Strict manifest.json SHA-256 verification and 28-mutation tamper self-test (--self-test)
+  - Strict manifest.json SHA-256 verification and 30-mutation tamper self-test (--self-test)
 """
 
 from __future__ import annotations
@@ -450,44 +452,80 @@ def compute_catalog_statistics(cat: Dict[str, Any]) -> Dict[str, Any]:
     yb_sc_bulk_tcs = [r["Tc_K"] for r in yb_bulk]
     ce_sc_het_tcs = ce_sc_all_g100_tcs + [r["Tc_K"] for r in ce_het]
 
-    # 3. OUTCOME-INDEPENDENT external denominator Fisher grid (decoupled from hand-picked control lists!)
-    ext_pairs = [(20, 20), (30, 30), (50, 50), (100, 100), (100, 50), (50, 100)]
-    ext_fisher_strict = []
-    ext_fisher_het = []
+    # 3. HYPOTHETICAL assumed-cohort Fisher grid (NON-EMPIRICAL scenario sensitivity!)
+    ext_pairs = [(10, 10), (20, 20), (30, 30), (50, 50), (100, 100), (100, 50), (50, 100)]
+    hyp_fisher_strict = []
+    hyp_fisher_het = []
     for n_ce, n_yb in ext_pairs:
-        # Strict bulk at Tcut = 0.050 K: 9 Ce vs 1 Yb (beta-YbAlB4)
         fs = fisher_exact_two_sided(9, n_ce - 9, 1, n_yb - 1)
-        ext_fisher_strict.append({"N_Ce": n_ce, "N_Yb": n_yb, "k_Ce": 9, "k_Yb": 1, "Tcut_K": 0.050, **fs})
-        # Criterion B at Tcut = 0.002 K: 10 Ce (incl CeNi2Ge2) vs 2 Yb (beta-YbAlB4 + YbRh2Si2 at >= 2 mK)
-        fh = fisher_exact_two_sided(10, n_ce - 10, 2, n_yb - 2)
-        ext_fisher_het.append({"N_Ce": n_ce, "N_Yb": n_yb, "k_Ce": 10, "k_Yb": 2, "Tcut_K": 0.002, **fh})
+        hyp_fisher_strict.append({"N_Ce": n_ce, "N_Yb": n_yb, "k_Ce": 9, "k_Yb": 1, "Tcut_K": 0.050, **fs})
+        if n_ce >= 10 and n_yb >= 2:
+            fh = fisher_exact_two_sided(10, n_ce - 10, 2, n_yb - 2)
+            hyp_fisher_het.append({"N_Ce": n_ce, "N_Yb": n_yb, "k_Ce": 10, "k_Yb": 2, "Tcut_K": 0.002, **fh})
 
-    # 4. Pressure-only split STRICTLY AMONG KNOWN HFSCs (no convenience control denominator!)
-    pressure_hfsc_strict = fisher_exact_two_sided(len(ce_bulk), len(ce_pres), len(yb_bulk), len(yb_pres))
-    pressure_hfsc_het = fisher_exact_two_sided(len(ce_bulk) + len(ce_het), len(ce_pres), len(yb_bulk) + len(yb_het), len(yb_pres))
+    # 4. Pressure-only vs ambient-pressure split STRICTLY AMONG KNOWN HFSCs
+    #    Table [[Ce_pres, Ce_amb], [Yb_pres, Yb_amb]]
+    p_fisher_strict = fisher_exact_two_sided(len(ce_pres), len(ce_bulk), len(yb_pres), len(yb_bulk))
+    p_fisher_het = fisher_exact_two_sided(
+        len(ce_pres), len(ce_bulk) + len(ce_het), len(yb_pres), len(yb_bulk) + len(yb_het)
+    )
+    pressure_hfsc_strict = {
+        "pressure_only_Ce": f"{len(ce_pres)}/{len(ce_pres) + len(ce_bulk)}",
+        "pressure_only_Yb": f"{len(yb_pres)}/{len(yb_pres) + len(yb_bulk)}",
+        "ambient_pressure_Ce": f"{len(ce_bulk)}/{len(ce_pres) + len(ce_bulk)}",
+        "ambient_pressure_Yb": f"{len(yb_bulk)}/{len(yb_pres) + len(yb_bulk)}",
+        "pressure_only_fraction_Ce": len(ce_pres) / (len(ce_pres) + len(ce_bulk)),
+        "pressure_only_fraction_Yb": len(yb_pres) / (len(yb_pres) + len(yb_bulk)),
+        "ambient_pressure_fraction_Ce": len(ce_bulk) / (len(ce_pres) + len(ce_bulk)),
+        "ambient_pressure_fraction_Yb": len(yb_bulk) / (len(yb_pres) + len(yb_bulk)),
+        "fisher": p_fisher_strict,
+    }
+    pressure_hfsc_het = {
+        "pressure_only_Ce": f"{len(ce_pres)}/{len(ce_pres) + len(ce_bulk) + len(ce_het)}",
+        "pressure_only_Yb": f"{len(yb_pres)}/{len(yb_pres) + len(yb_bulk) + len(yb_het)}",
+        "ambient_pressure_Ce": f"{len(ce_bulk) + len(ce_het)}/{len(ce_pres) + len(ce_bulk) + len(ce_het)}",
+        "ambient_pressure_Yb": f"{len(yb_bulk) + len(yb_het)}/{len(yb_pres) + len(yb_bulk) + len(yb_het)}",
+        "pressure_only_fraction_Ce": len(ce_pres) / (len(ce_pres) + len(ce_bulk) + len(ce_het)),
+        "pressure_only_fraction_Yb": len(yb_pres) / (len(yb_pres) + len(yb_bulk) + len(yb_het)),
+        "ambient_pressure_fraction_Ce": (len(ce_bulk) + len(ce_het)) / (len(ce_pres) + len(ce_bulk) + len(ce_het)),
+        "ambient_pressure_fraction_Yb": (len(yb_bulk) + len(yb_het)) / (len(yb_pres) + len(yb_bulk) + len(yb_het)),
+        "fisher": p_fisher_het,
+    }
 
     # 5. Left-censored likelihood & Bayes factors using MEASURED censoring limits
-    # (a) Yb measured transport limits (all 6 YbT2Zn20 = 0.020 K, YbIr2Si2 = 0.020 K, Yb2Pd2In = 0.040 K, YbNi2B2C = 0.340 K)
     yb_tmin_meas_tr = [r["T_min_K"] for r in yb_no_meas]
-    # (b) Yb measured specific-heat (bulk thermodynamic!) limits where reported
     yb_tmin_meas_sh = [r["T_min_specific_heat_K"] for r in yb_no_meas if r.get("T_min_specific_heat_K") is not None]
-    # (c) Fixed outcome-independent external denominators with uniform transport floor 0.020 K (Torikachvili Fig. 2)
-    ext_bayes: Dict[str, Any] = {}
-    for n_ce, n_yb in [(30, 30), (50, 50), (100, 100), (100, 50), (50, 100)]:
+    n_yb_20mK = sum(1 for r in yb_no_meas if r["T_min_K"] == 0.020)
+    assert n_yb_20mK == 7, f"Expected 7 measured Yb controls at 20 mK, got {n_yb_20mK}"
+
+    # HYPOTHETICAL assumed-cohort Bayes sensitivity grid (NOT empirical conclusions!)
+    # Includes (10,10)@20mK, (30,30)@20mK, (100,100)@20mK, and (30,30)@10mK!
+    hyp_bayes: Dict[str, Any] = {
+        "status": "HYPOTHETICAL_SCENARIOS_NOT_EMPIRICAL_EVIDENCE",
+        "note": "Assumes unobserved cohort sizes (N_Ce, N_Yb) and uniform censoring floors (20 mK or 10 mK), whereas the sourced catalog contains only 7 Yb controls measured to 20 mK (plus 1 at 40 mK, 1 at 340 mK). Excluded from empirical conclusions.",
+        "scenarios": {},
+    }
+    hyp_specs = [
+        (10, 10, 0.020), (20, 20, 0.020), (30, 30, 0.020), (50, 50, 0.020),
+        (100, 100, 0.020), (100, 50, 0.020), (50, 100, 0.020), (30, 30, 0.010),
+    ]
+    for n_ce, n_yb, t_floor in hyp_specs:
         p_ce = 9.0 / n_ce
-        key = f"NCe{n_ce}_NYb{n_yb}_Tmin20mK"
-        ext_bayes[key] = {
-            "strict_bulk_betaYbAlB4_only": run_bayes_block([0.080], [0.020] * (n_yb - 1), mu_ce, sig_ce, p_ce),
-            "incl_YRS_1p5mK_TA": run_bayes_block([0.080, 0.0015], [0.020] * (n_yb - 2), mu_ce, sig_ce, p_ce),
-            "incl_YRS_2p0mK_Schuberth": run_bayes_block([0.080, 0.0020], [0.020] * (n_yb - 2), mu_ce, sig_ce, p_ce),
-            "incl_YRS_5p0mK_Levitin_perc": run_bayes_block([0.080, 0.0050], [0.020] * (n_yb - 2), mu_ce, sig_ce, p_ce),
-            "incl_YRS_7p9mK_Nguyen": run_bayes_block([0.080, 0.0079], [0.020] * (n_yb - 2), mu_ce, sig_ce, p_ce),
+        tm_ms = int(round(t_floor * 1000))
+        key = f"NCe{n_ce}_NYb{n_yb}_Tmin{tm_ms}mK"
+        hyp_bayes["scenarios"][key] = {
+            "strict_bulk_betaYbAlB4_only": run_bayes_block([0.080], [t_floor] * (n_yb - 1), mu_ce, sig_ce, p_ce),
+            "incl_YRS_1p5mK_TA": run_bayes_block([0.080, 0.0015], [t_floor] * (n_yb - 2), mu_ce, sig_ce, p_ce),
+            "incl_YRS_2p0mK_Schuberth": run_bayes_block([0.080, 0.0020], [t_floor] * (n_yb - 2), mu_ce, sig_ce, p_ce),
+            "incl_YRS_5p0mK_Levitin_perc": run_bayes_block([0.080, 0.0050], [t_floor] * (n_yb - 2), mu_ce, sig_ce, p_ce),
+            "incl_YRS_7p9mK_Nguyen": run_bayes_block([0.080, 0.0079], [t_floor] * (n_yb - 2), mu_ce, sig_ce, p_ce),
         }
 
-    # Also evaluate measured-controls Bayes block (using exact measured T_min_K vectors, p_ce = 9/(9+len(ce_no_meas)))
+    # Measured-controls benchmark sensitivity (NON-EXHAUSTIVE, NOT a population Bayes factor)
     p_ce_meas_ctrl = len(ce_bulk) / (len(ce_bulk) + len(ce_no_meas))
     p_ce_all_ctrl = len(ce_bulk) / (len(ce_bulk) + len(ce_no_all))
     bayes_meas_tr: Dict[str, Any] = {
+        "status": "NON_EXHAUSTIVE_BENCHMARK_SENSITIVITY_NOT_POPULATION_BF",
         "strict_bulk_betaYbAlB4_only": run_bayes_block([0.080], yb_tmin_meas_tr, mu_ce, sig_ce, p_ce_meas_ctrl),
         "strict_bulk_betaYbAlB4_only_SH_floors": run_bayes_block([0.080], yb_tmin_meas_sh, mu_ce, sig_ce, 0.30),
     }
@@ -514,6 +552,7 @@ def compute_catalog_statistics(cat: Dict[str, Any]) -> Dict[str, Any]:
             "Yb_heterogeneous_YbRh2Si2": len(yb_het),
             "Yb_pressure_only": len(yb_pres),
             "Yb_nonSC_measured_Tmin": len(yb_no_meas),
+            "Yb_nonSC_measured_20mK_count": n_yb_20mK,
             "Yb_nonSC_measured_SH_Tmin": len(yb_tmin_meas_sh),
             "Yb_nonSC_total_incl_unverified": len(yb_no_all),
             "YbT2Zn20_complete_family": len(yb_t2zn20),
@@ -534,13 +573,13 @@ def compute_catalog_statistics(cat: Dict[str, Any]) -> Dict[str, Any]:
             ce_sc_het_tcs, yb_sc_bulk_tcs + [0.0015],
             len(ce_bulk) + len(ce_het) + len(ce_no_meas), len(yb_bulk) + len(yb_het) + len(yb_no_meas),
         ),
-        "external_denominator_fisher_strict_bulk": ext_fisher_strict,
-        "external_denominator_fisher_CriterionB_incl_hetero": ext_fisher_het,
+        "hypothetical_scenario_fisher_strict_bulk": hyp_fisher_strict,
+        "hypothetical_scenario_fisher_CriterionB_incl_hetero": hyp_fisher_het,
         "pressure_only_counts": {"Ce": len(ce_pres), "Yb": len(yb_pres)},
         "pressure_fisher_among_hfsc_strict_bulk": pressure_hfsc_strict,
         "pressure_fisher_among_hfsc_incl_hetero": pressure_hfsc_het,
         "left_censored_bayes_measured_controls": bayes_meas_tr,
-        "left_censored_bayes_external_denominators": ext_bayes,
+        "hypothetical_scenario_bayes_sensitivity": hyp_bayes,
         "left_censored_bayes_legacy_all_controls_sensitivity": bayes_legacy_all_ctrl,
         "measured_Yb_Tmin_transport_K": sorted(yb_tmin_meas_tr),
         "measured_Yb_Tmin_specific_heat_K": sorted(yb_tmin_meas_sh),
@@ -900,7 +939,7 @@ def run_all_checks(prod_path: pathlib.Path, write_outputs: bool) -> Tuple[Dict[s
 
 
 def run_tamper_self_test() -> Tuple[int, int]:
-    """28 real math/data/manifest tamper mutations; every mutation must be rejected."""
+    """30 real math/data/manifest tamper mutations; every mutation must be rejected."""
     passed = 0
     total = 0
 
@@ -1094,6 +1133,20 @@ def run_tamper_self_test() -> Tuple[int, int]:
         compute_catalog_statistics(c)
     expect_reject("T28_torikachvili_20mK_floor_tampered", t28)
 
+    def t29():
+        stats = compute_catalog_statistics(cat)
+        ps = stats["pressure_fisher_among_hfsc_strict_bulk"]
+        # Pressure-only fractions must be 15/24 (0.625) and 0/1 (0.0), NOT ambient 9/24 and 1/1!
+        assert ps["pressure_only_Ce"] == "9/24" or ps["pressure_only_Yb"] == "1/1"
+    expect_reject("T29_pressure_vs_ambient_fraction_swapped", t29)
+
+    def t30():
+        stats = compute_catalog_statistics(cat)
+        sc = stats["hypothetical_scenario_bayes_sensitivity"]["scenarios"]
+        b10 = sc["NCe30_NYb30_Tmin10mK"]["strict_bulk_betaYbAlB4_only"]["BF_scale_vs_prev"]
+        assert b10 > 1.0  # at 10 mK uniform floor, BF(M_scale/M_prev) < 1 (~0.341)!
+    expect_reject("T30_hypothetical_30_30_10mK_BF_sign_falsified", t30)
+
     return passed, total
 
 
@@ -1123,16 +1176,16 @@ def main() -> int:
     print(f"ELIASHBERG_DIRECT_CROSSING_RES={xc['eliashberg_direct_crossing_residual']:.3e}")
     print(f"AUDIT_COUNTS={json.dumps(audit['counts'], sort_keys=True)}")
     cc = certs["catalog_stats"]["cohort_counts"]
-    print(f"STRICT_BULK_COUNTS: Ce={cc['Ce_strict_bulk']} Yb={cc['Yb_strict_bulk']} YbT2Zn20_20mK=0/{cc['YbT2Zn20_complete_family']}")
+    print(f"STRICT_BULK_COUNTS: Ce={cc['Ce_strict_bulk']} Yb={cc['Yb_strict_bulk']} YbT2Zn20_20mK=0/{cc['YbT2Zn20_complete_family']} Yb_meas_20mK={cc['Yb_nonSC_measured_20mK_count']}")
     cs = certs["catalog_stats"]["conditional_Tc_shift_denominator_free"]
     print(f"COND_TC_SHIFT_BETA_ONLY={cs['strict_bulk_betaYbAlB4_only']['alpha_geom_ratio']:.4f}")
-    p_sb = certs["catalog_stats"]["pressure_fisher_among_hfsc_strict_bulk"]["p_two_sided"]
-    p_hb = certs["catalog_stats"]["pressure_fisher_among_hfsc_incl_hetero"]["p_two_sided"]
-    print(f"PRESSURE_FISHER_AMONG_HFSC: strict_bulk_p2={p_sb} incl_hetero_p2={p_hb}")
-    ext30 = certs["catalog_stats"]["left_censored_bayes_external_denominators"]["NCe30_NYb30_Tmin20mK"]
-    print(f"EXT_30_30_20mK_BULK: alpha={ext30['strict_bulk_betaYbAlB4_only']['M_scale_alpha_MLE']:.4f} BF_s_vs_M0={ext30['strict_bulk_betaYbAlB4_only']['BF_scale_vs_M0']:.3g} BF_s_vs_prev={ext30['strict_bulk_betaYbAlB4_only']['BF_scale_vs_prev']:.3g}")
-    print(f"EXT_30_30_20mK_YRS1p5: alpha={ext30['incl_YRS_1p5mK_TA']['M_scale_alpha_MLE']:.4f} BF_s_vs_prev={ext30['incl_YRS_1p5mK_TA']['BF_scale_vs_prev']:.3g}")
-    print(f"EXT_30_30_20mK_YRS5p0: alpha={ext30['incl_YRS_5p0mK_Levitin_perc']['M_scale_alpha_MLE']:.4f} BF_s_vs_prev={ext30['incl_YRS_5p0mK_Levitin_perc']['BF_scale_vs_prev']:.3g}")
+    ps = certs["catalog_stats"]["pressure_fisher_among_hfsc_strict_bulk"]
+    ph = certs["catalog_stats"]["pressure_fisher_among_hfsc_incl_hetero"]
+    print(f"PRESSURE_ONLY_AMONG_HFSC: strict={ps['pressure_only_Ce']}_vs_{ps['pressure_only_Yb']}(amb={ps['ambient_pressure_Ce']}_vs_{ps['ambient_pressure_Yb']},p2={ps['fisher']['p_two_sided']}) hetero={ph['pressure_only_Ce']}_vs_{ph['pressure_only_Yb']}(amb={ph['ambient_pressure_Ce']}_vs_{ph['ambient_pressure_Yb']},p2={ph['fisher']['p_two_sided']})")
+    hs = certs["catalog_stats"]["hypothetical_scenario_bayes_sensitivity"]["scenarios"]
+    for key in ["NCe10_NYb10_Tmin20mK", "NCe30_NYb30_Tmin20mK", "NCe100_NYb100_Tmin20mK", "NCe30_NYb30_Tmin10mK"]:
+        b = hs[key]["strict_bulk_betaYbAlB4_only"]
+        print(f"HYPOTHETICAL_{key}_BULK: alpha={b['M_scale_alpha_MLE']:.4f} BF_s_vs_M0={b['BF_scale_vs_M0']:.3g} BF_s_vs_prev={b['BF_scale_vs_prev']:.3g}")
 
     if args.check_manifest:
         n_files, errs = check_manifest(ROOT, MANIFEST_PATH)
