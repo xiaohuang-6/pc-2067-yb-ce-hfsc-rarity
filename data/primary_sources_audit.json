@@ -1,0 +1,184 @@
+{
+  "schema": "pc2067-source-audit/1",
+  "counts": {
+    "checked_by_calculation": 10,
+    "calc_pass": 9,
+    "calc_discrepancy": 1,
+    "manual_reading_only": 10
+  },
+  "checked_by_calculation": [
+    {
+      "id": "CALC-01",
+      "source": "arXiv:2502.06420v1 (Nature Physics 22, 713, 2026)",
+      "claim_or_equation": "Sec. 4.1 Eq. (S26): F_AFM2 = -3 mJ/mol",
+      "audit_class": "checked_by_calculation",
+      "residual": 0.231845,
+      "tolerance": 0.25,
+      "outcome": "PASS",
+      "note": "SI recomputation gives -2.304464332 mJ/mol (hf=-3.553938147, alpha=1.17618824, gamma=0.07328557494). Check whether reported -3 mJ/mol rounds from exact value."
+    },
+    {
+      "id": "CALC-02",
+      "source": "arXiv:2502.06420v1 (Nature Physics 22, 713, 2026)",
+      "claim_or_equation": "Sec. 4.1 Eq. (S27): T_F ~ R / gamma ~ 5 K",
+      "audit_class": "checked_by_calculation",
+      "residual": 0.007813660000000056,
+      "tolerance": 0.05,
+      "outcome": "PASS",
+      "note": "R / 1.65 J/(mol K^2) = 5.0390683 K."
+    },
+    {
+      "id": "CALC-03",
+      "source": "arXiv:2502.06420v1 (Nature Physics 22, 713, 2026)",
+      "claim_or_equation": "Sec. 4.1 Eq. (S28): F_BCS = -1 uJ/mol at Delta = 10 mK",
+      "audit_class": "checked_by_calculation",
+      "residual": 11.53849648,
+      "tolerance": 0.25,
+      "outcome": "DISCREPANCY",
+      "note": "Exact 3D free-electron formula -(3/(4*pi^2))*gamma*Delta^2 = -12.53849648 uJ/mol at Delta=10 mK (12.5x discrepancy vs printed -1 uJ/mol; note weak-coupling Delta at T_c=2 mK gives -1.56 uJ/mol). Qualitative bound |F_BCS| << |F_AFM2| still holds strongly (~184x)."
+    },
+    {
+      "id": "CALC-04",
+      "source": "arXiv:2106.14849v1 (Nat. Commun. 12, 4341, 2021)",
+      "claim_or_equation": "Table 2: natural YbRh2Si2 l_tr = 371 nm from Drude rho_0, k_F",
+      "audit_class": "checked_by_calculation",
+      "residual": 0.0189405,
+      "tolerance": 0.05,
+      "outcome": "PASS",
+      "note": "Recomputed 3*pi^2*hbar/(e^2 k_F^2 rho_0) = 378.02692 nm."
+    },
+    {
+      "id": "CALC-05",
+      "source": "arXiv:2106.14849v1 (Nat. Commun. 12, 4341, 2021)",
+      "claim_or_equation": "Table 2: 174YbRh2Si2 l_tr = 976 nm from Drude rho_0, k_F",
+      "audit_class": "checked_by_calculation",
+      "residual": 0.0164841,
+      "tolerance": 0.05,
+      "outcome": "PASS",
+      "note": "Recomputed = 959.91153 nm."
+    },
+    {
+      "id": "CALC-06",
+      "source": "arXiv:2106.14849v1 (Nat. Commun. 12, 4341, 2021)",
+      "claim_or_equation": "Table 2: natural YbRh2Si2 WHH orbital limit B_c2' = 24 mT",
+      "audit_class": "checked_by_calculation",
+      "residual": 0.0036958333333333058,
+      "tolerance": 0.05,
+      "outcome": "PASS",
+      "note": "0.693 * 4.4 T/K * 7.9 mK = 24.0887 mT."
+    },
+    {
+      "id": "CALC-07",
+      "source": "arXiv:2106.14849v1 (Nat. Commun. 12, 4341, 2021)",
+      "claim_or_equation": "Table 2: 174YbRh2Si2 WHH orbital limit B_c2' = 5.0 mT",
+      "audit_class": "checked_by_calculation",
+      "residual": 0.010396000000000072,
+      "tolerance": 0.05,
+      "outcome": "PASS",
+      "note": "0.693 * 2.1 T/K * 3.4 mK = 4.94802 mT."
+    },
+    {
+      "id": "CALC-08",
+      "source": "arXiv:1707.03006v1 (Science 351, 485, 2016)",
+      "claim_or_equation": "Sec. .6: Yb nuclear-spin active abundance ~30.3% (171Yb+173Yb) vs Ce 0%",
+      "audit_class": "checked_by_calculation",
+      "residual": 0.003663366336633685,
+      "tolerance": 0.02,
+      "outcome": "PASS",
+      "note": "IUPAC sum: Yb=30.189%, Ce=0%."
+    },
+    {
+      "id": "CALC-09",
+      "source": "arXiv:0910.3110v1 (Flouquet & Harima, 2009)",
+      "claim_or_equation": "p. 4: Ce occupation floor n_f >= 0.84 at k_B T_K = Delta using T_K = (1-n_f)*Delta*N_f",
+      "audit_class": "checked_by_calculation",
+      "residual": 0.007936507936507856,
+      "tolerance": 0.02,
+      "outcome": "PASS",
+      "note": "1 - 1/6 = 0.8333 (rounds to 0.83-0.84). Exact Newns-Read T_K = tDelta/sin(pi*nf/N) yields lower floor n_f ~ 0.66."
+    },
+    {
+      "id": "CALC-10",
+      "source": "arXiv:0905.2625v1 (Pfleiderer, RMP 81, 1551, 2009)",
+      "claim_or_equation": "Tables 1-5: Ce ambient-P vs pressure-only catalog parity check",
+      "audit_class": "checked_by_calculation",
+      "residual": 0.0,
+      "tolerance": 0.0,
+      "outcome": "PASS",
+      "note": "Catalog includes Pfleiderer 2009 ambient-P Ce HFSCs (CeCu2Si2, CeCoIn5, CeIrIn5, CePt3Si) plus Ce2CoIn8 (2002) and post-2009 discoveries (Ce2PdIn8, Ce3PdIn11, Ce3PtIn11, CeRh2As2); CeNi2Ge2 separated as incipient/borderline."
+    }
+  ],
+  "manual_reading_only": [
+    {
+      "id": "MAN-01",
+      "source": "arXiv:0905.2625v1 (card source 1)",
+      "claim_or_equation": "Rev. Mod. Phys. 81, 1551 (2009): Sec. on beta-YbAlB4 & Tables 1-5 heavy-fermion parameters",
+      "audit_class": "manual_reading_only",
+      "note": "Read from arXiv HTML conversion; no full PDF equation reproduction for U/Pr material narratives."
+    },
+    {
+      "id": "MAN-02",
+      "source": "Nature Physics 22, 713-719 (2026), doi:10.1038/s41567-026-03247-x (card source 2)",
+      "claim_or_equation": "Odd-parity SC underpinned by AFM1 and boosted by electro-nuclear AFM2 SDW below T_A = 1.5 mK",
+      "audit_class": "manual_reading_only",
+      "note": "Journal URL returned HTTP 503 to bare curl; full preprint arXiv:2502.06420v1 opened and read."
+    },
+    {
+      "id": "MAN-03",
+      "source": "arXiv:1901.00684v1 (card source 3)",
+      "claim_or_equation": "Table 3 typical U, H_SO, CF, H_ex scales for La vs Ac; observation of zero FM SC in Ce or Yb",
+      "audit_class": "manual_reading_only",
+      "note": "Read from arXiv HTML conversion (JPSJ 88, 022001, 2019)."
+    },
+    {
+      "id": "MAN-04",
+      "source": "arXiv:0910.3110v1 (Flouquet & Harima, 2009)",
+      "claim_or_equation": "Delta_Yb ~ (1/10) Delta_Ce (citing Knebel et al. JPSJ 75, 114709, 2006), Delta_SO/Delta_BW ~20x jump, high Yb vapor pressure",
+      "audit_class": "manual_reading_only",
+      "note": "Read from PDF text extraction via Ghostscript 9.52."
+    },
+    {
+      "id": "MAN-05",
+      "source": "arXiv:1009.5757v1 (Watanabe & Miyake, PRL 105, 186403, 2010)",
+      "claim_or_equation": "Eqs. (1)-(6): extended periodic Anderson model, critical valence fluctuation propagator chi_v(q, iw) = 1/(eta + Aq^2 + C|w|/q)",
+      "audit_class": "manual_reading_only",
+      "note": "Read from arXiv HTML conversion; used as functional form in Module C."
+    },
+    {
+      "id": "MAN-06",
+      "source": "arXiv:1202.1862v1 (Watanabe & Miyake, JPCM 23, 094217, 2011)",
+      "claim_or_equation": "Sec. 2.1 Eq. (1): valence-fluctuation-mediated pairing near FOVT QCEP in CeCu2(Si/Ge)2, CeIrIn5, beta-YbAlB4",
+      "audit_class": "manual_reading_only",
+      "note": "Read from arXiv HTML conversion."
+    },
+    {
+      "id": "MAN-07",
+      "source": "arXiv:1705.05593v1 (Stewart, Adv. Phys. 66, 75, 2017)",
+      "claim_or_equation": "Sec. 1-2 UcS criteria (Eqs. 1-4, T_c < Theta_D < T_F contrast Re vs CeCu2Si2)",
+      "audit_class": "manual_reading_only",
+      "note": "Pages 1-18 read from PDF text extraction."
+    },
+    {
+      "id": "MAN-08",
+      "source": "arXiv:1707.03006v1 (Schuberth et al., Science 351, 485, 2016)",
+      "claim_or_equation": "Sec. .9 comparison of YbRh2Si2 (T_c=2 mK) and beta-YbAlB4 (T_c=80 mK) with Ce/Pr spread",
+      "audit_class": "manual_reading_only",
+      "note": "Read from arXiv HTML conversion."
+    },
+    {
+      "id": "MAN-09",
+      "source": "Shannon, Acta Cryst. A32, 751 (1976)",
+      "claim_or_equation": "CN=8 ionic radii Ce3+=1.143 A, Ce4+=0.97 A, Yb3+=0.985 A, Yb2+=1.14 A",
+      "audit_class": "manual_reading_only",
+      "note": "Standard crystallographic reference; volume ratios recomputed in certs."
+    },
+    {
+      "id": "MAN-10",
+      "source": "Khim et al., Science 373, 1012 (2021); Kaczorowski et al. (2009); Kratochvilova et al. (2015); Prokleska et al. (2015); Chen et al. (2002); Ren et al. (2014); Squire et al. (2023)",
+      "claim_or_equation": "Post-2009 & Ce2CoIn8 discovery parameters (T_c, gamma, P_c) in data/hf_catalog.json",
+      "audit_class": "manual_reading_only",
+      "note": "Parameters cross-checked via literature search; exact citations stored in data/hf_catalog.json."
+    }
+  ],
+  "engine_mode": "production"
+}
